@@ -673,7 +673,7 @@ function AttributionPill({ attribution }) {
   );
 }
 
-function NoteHistoryList({ entries = [], emptyLabel = 'No notes yet.', canEdit = false, onEditNote = null }) {
+function NoteHistoryList({ entries = [], emptyLabel = 'No notes yet.', canEdit = false, onEditNote = null, isSchoolHoliday = false }) {
   const [editingId, setEditingId] = useState(null);
   const [draftText, setDraftText] = useState('');
   if (!entries.length) return null;
@@ -6421,7 +6421,7 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
                 <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{isSchoolHoliday ? 'School Holiday Notes' : 'Picture Day Notes'} ({getNoteHistory(noteAttribution).length + (String(notes || '').trim() ? 1 : 0)})</div>
                 {canEditNotes ? <Pill className="border-[#AEBB9E] bg-[#DDE8D2]/70 text-zinc-800">Admin note editing enabled</Pill> : null}
               </div>
-              <div className="mt-3"><NoteHistoryList entries={getNoteHistory(noteAttribution)} canEdit={canEditNotes} onEditNote={(noteId, text) => setNoteAttribution(prev => editNoteHistory(prev, noteId, authEmail, text))} /></div>
+              <div className="mt-3"><NoteHistoryList entries={getNoteHistory(noteAttribution)} isSchoolHoliday={isSchoolHoliday} canEdit={canEditNotes} onEditNote={(noteId, text) => setNoteAttribution(prev => editNoteHistory(prev, noteId, authEmail, text))} /></div>
               {notes ? (
                 <div className="mt-4 rounded-2xl border border-zinc-200 bg-white/70 p-3">
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Existing Picture Day Info</div>
@@ -9313,7 +9313,7 @@ function Drawer({ event, onClose, onViewSchool, onEditEvent, onDuplicateEvent, o
                   </div>
                 ) : null}
 
-                <div className="mt-3"><NoteHistoryList entries={getNoteHistory(event.noteAttribution)} canEdit={canEditNotes && canEdit} onEditNote={editPictureDayNoteFromDrawer} /></div>
+                <div className="mt-3"><NoteHistoryList entries={getNoteHistory(event.noteAttribution)} isSchoolHoliday={isSchoolHoliday} canEdit={canEditNotes && canEdit} onEditNote={editPictureDayNoteFromDrawer} /></div>
 
                 {event.notes ? (
                   editingNotesOnly ? (
