@@ -517,6 +517,67 @@ function getNoteHistory(attribution) {
     .sort((a, b) => new Date(b.savedAt || b.date || 0).getTime() - new Date(a.savedAt || a.date || 0).getTime());
 }
 
+// v2.19: note provenance is event-local metadata in the existing JSONB field.
+// Explicitly mark copied notes only when opening a new duplicate; never infer
+// provenance from an author's timestamp or rewrite an existing event.
+function getCopiedPictureDayNoteSource(value) {
+  if (!value || typeof value !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(value.date || ''))) return null;
+  return value;
+}
+
+function copyPictureDayNoteAttribution(event = {}) {
+  const previous = normalizeAttribution(event.noteAttribution) || {};
+  const history = getNoteHistory(previous);
+  const hasPlain = Boolean(String(event.notes || '').trim());
+  if (!history.length && !hasPlain) return event.noteAttribution || null;
+  const source = {
+    eventId: event.duplicatedFromEventId || event.supabaseId || event.id || null,
+    date: event.date,
+    endDate: event.endDate || null
+  };
+  const prior = previous.inheritedPictureDayNotes || {};
+  const byNoteId = Object.fromEntries(history.map(note => [String(note.id),
+    getCopiedPictureDayNoteSource(prior.byNoteId?.[String(note.id)]) || source]));
+  // Freeze fallback IDs on legacy history entries before adding any new notes.
+  // Keep the original raw entry metadata and order intact.
+  const rawHistory = Array.isArray(previous.history) ? previous.history : Array.isArray(previous.notes) ? previous.notes : [];
+  const stableHistory = rawHistory.map((entry, index) => ({
+    ...entry,
+    id: entry.id || `${entry.savedAt || entry.createdAt || entry.date || 'note'}-${index}`
+  }));
+  return {
+    ...previous,
+    history: stableHistory,
+    inheritedPictureDayNotes: {
+      byNoteId,
+      plainSource: hasPlain ? (getCopiedPictureDayNoteSource(prior.plainSource) || source) : null
+    }
+  };
+}
+
+function getPictureDayNoteGroups(attribution, notes, includeHistory = true) {
+  const clean = normalizeAttribution(attribution) || {};
+  const provenance = clean.inheritedPictureDayNotes || {};
+  const current = { entries: [], hasPlain: false };
+  const inherited = new Map();
+  const groupFor = source => {
+    if (!source) return current;
+    const key = JSON.stringify([source.eventId || '', source.date, source.endDate || '']);
+    if (!inherited.has(key)) inherited.set(key, { key, source, entries: [], hasPlain: false });
+    return inherited.get(key);
+  };
+  if (includeHistory) getNoteHistory(clean).forEach(entry => {
+    groupFor(getCopiedPictureDayNoteSource(provenance.byNoteId?.[String(entry.id)])).entries.push(entry);
+  });
+  if (String(notes || '').trim()) groupFor(getCopiedPictureDayNoteSource(provenance.plainSource)).hasPlain = true;
+  return { current, inherited: [...inherited.values()].sort((a, b) => b.source.date.localeCompare(a.source.date)) };
+}
+
+function copiedPictureDayNotesHeading(source, eventDate) {
+  return source.date.slice(0, 4) < String(eventDate || '').slice(0, 4)
+    ? 'Notes From Previous Year' : 'Notes From Previous Event';
+}
+
 function getPictureDayNoteCount(event = {}) {
   const attributedCount = getNoteHistory(event.noteAttribution).length;
   const hasPlainImportedNote = Boolean(String(event.notes || '').trim());
@@ -724,6 +785,30 @@ function NoteHistoryList({ entries = [], emptyLabel = 'No notes yet.', canEdit =
         );
       })}
     </div>
+  );
+}
+
+// Shared event-only display: new notes first, then muted sections by true source.
+// Reuse the existing editor and callbacks; no changes to note permissions or saves.
+function PictureDayNoteGroups({ attribution, notes, eventDate, plainNote, includeHistory = true, canEdit = false, onEditNote = null, isSchoolHoliday = false, compact = false }) {
+  const { current, inherited } = getPictureDayNoteGroups(attribution, notes, includeHistory);
+  const renderGroup = group => (
+    <>
+      {group.entries.length ? <div className={compact ? '' : 'mt-3'}><NoteHistoryList entries={group.entries} isSchoolHoliday={isSchoolHoliday} canEdit={canEdit} onEditNote={onEditNote} /></div> : null}
+      {group.hasPlain ? plainNote : null}
+    </>
+  );
+  return (
+    <>
+      {renderGroup(current)}
+      {inherited.map(group => (
+        <div key={group.key} className={`rounded-xl border border-zinc-200 bg-zinc-100/80 ${compact ? 'mt-2 p-2' : 'mt-4 p-3'}`}>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-600"><History size={14} />{copiedPictureDayNotesHeading(group.source, eventDate)}</div>
+          <div className="mt-1 text-[11px] leading-4 text-zinc-500">Copied from {shortDate(group.source.date)}{group.source.endDate && group.source.endDate !== group.source.date ? ` – ${shortDate(group.source.endDate)}` : ''}. Information may be outdated; please review for this event.</div>
+          <div className="mt-2 border-t border-zinc-200 pt-2">{renderGroup(group)}</div>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -3719,7 +3804,7 @@ function ScheduleLiveEventCard({ event, occurrenceDate = '', events, photographe
         ) : null}
         {expandedInfo ? (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-2 overflow-hidden rounded-xl border border-zinc-200 bg-white/80 p-2 text-[11px] leading-5 text-zinc-700">
-            {event.notes ? <LinkifiedText text={event.notes} /> : <div className="text-zinc-500">No Picture Day Info entered.</div>}
+            {event.notes ? <PictureDayNoteGroups attribution={event.noteAttribution} notes={event.notes} eventDate={event.date} includeHistory={false} compact plainNote={<LinkifiedText text={event.notes} />} /> : <div className="text-zinc-500">No Picture Day Info entered.</div>}
             {stripInternalEventMeta(event.history) ? <div className="mt-2 border-t border-zinc-100 pt-2 text-zinc-500"><LinkifiedText text={stripInternalEventMeta(event.history)} /></div> : null}
           </motion.div>
         ) : null}
@@ -5943,8 +6028,7 @@ function SchoolHistoryPanel({ school, onClickEvent, onEdit, onMerge, compact = f
                   <span className="rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-zinc-500">{event.type}</span>
                 </div>
                 <div className="mt-1 text-xs font-medium text-zinc-700">{event.title}</div>
-                <div className="mt-3"><NoteHistoryList entries={getNoteHistory(event.noteAttribution)} /></div>
-                {event.notes ? <div className="mt-3 whitespace-pre-wrap text-sm leading-5 text-zinc-600">{event.notes}</div> : null}
+                <PictureDayNoteGroups attribution={event.noteAttribution} notes={event.notes} eventDate={event.date} plainNote={<div className="mt-3 whitespace-pre-wrap text-sm leading-5 text-zinc-600">{event.notes}</div>} />
               </button>
             ))}
           </div>
@@ -6133,7 +6217,7 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
   const [noAssistant, setNoAssistant] = useState(Boolean(initialEvent?.noAssistant));
   const [notes, setNotes] = useState(initialEvent?.notes || '');
   const [newNote, setNewNote] = useState('');
-  const [noteAttribution, setNoteAttribution] = useState(initialEvent?.noteAttribution || null);
+  const [noteAttribution, setNoteAttribution] = useState(() => isDuplicate ? copyPictureDayNoteAttribution(initialEvent) : (initialEvent?.noteAttribution || null));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -6251,7 +6335,7 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
                   : 'Created from Add Event without a school/account association.',
       source: isDuplicate ? 'manual_app' : (initialEvent?.source || 'manual_app'),
       sourceEventId: isDuplicate ? null : (initialEvent?.sourceEventId || null),
-      duplicatedFromEventId: isDuplicate ? (initialEvent?.supabaseId || initialEvent?.id || null) : null
+      duplicatedFromEventId: isDuplicate ? (initialEvent?.duplicatedFromEventId || initialEvent?.supabaseId || initialEvent?.id || null) : null
     };
     const result = await onSave(event);
     if (result) {
@@ -6421,8 +6505,7 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
                 <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{isSchoolHoliday ? 'School Holiday Notes' : 'Picture Day Notes'} ({getNoteHistory(noteAttribution).length + (String(notes || '').trim() ? 1 : 0)})</div>
                 {canEditNotes ? <Pill className="border-[#AEBB9E] bg-[#DDE8D2]/70 text-zinc-800">Admin note editing enabled</Pill> : null}
               </div>
-              <div className="mt-3"><NoteHistoryList entries={getNoteHistory(noteAttribution)} isSchoolHoliday={isSchoolHoliday} canEdit={canEditNotes} onEditNote={(noteId, text) => setNoteAttribution(prev => editNoteHistory(prev, noteId, authEmail, text))} /></div>
-              {notes ? (
+              <PictureDayNoteGroups attribution={noteAttribution} notes={notes} eventDate={date} isSchoolHoliday={isSchoolHoliday} canEdit={canEditNotes} onEditNote={(noteId, text) => setNoteAttribution(prev => editNoteHistory(prev, noteId, authEmail, text))} plainNote={
                 <div className="mt-4 rounded-2xl border border-zinc-200 bg-white/70 p-3">
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Existing Picture Day Info</div>
                   {canEditNotes ? (
@@ -6431,7 +6514,7 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
                     <LinkifiedText text={notes} className="text-sm leading-6 text-zinc-700" />
                   )}
                 </div>
-              ) : null}
+              } />
             </section>
           </div>
           <div className="sticky bottom-0 z-30 flex shrink-0 justify-end gap-2 border-t border-zinc-200 bg-cream/98 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-10px_25px_rgba(0,0,0,0.10)] backdrop-blur sm:p-5">
@@ -7254,7 +7337,7 @@ function MobileSchoolDetail({ school, onBack, onClickEvent, onEdit, onMerge }) {
                 <button key={`mobile-picture-info-${event.id}`} type="button" onClick={() => onClickEvent(event)} className="w-full rounded-2xl border border-zinc-200 bg-cream/70 p-3 text-left">
                   <div className="text-[11px] font-black text-zinc-500">{event.season} · {shortDate(event.date)}</div>
                   <div className="mt-1 whitespace-normal break-words text-xs font-black leading-4 text-zinc-900">{event.title}</div>
-                  {event.notes ? <div className="mt-1.5 whitespace-pre-wrap break-words text-[11px] leading-4 text-zinc-600">{event.notes}</div> : null}
+                  <PictureDayNoteGroups attribution={event.noteAttribution} notes={event.notes} eventDate={event.date} includeHistory={false} compact plainNote={<div className="mt-1.5 whitespace-pre-wrap break-words text-[11px] leading-4 text-zinc-600">{event.notes}</div>} />
                 </button>
               )) : <div className="text-xs font-semibold text-zinc-400">No picture day info imported yet.</div>}
             </div>
@@ -9313,9 +9396,7 @@ function Drawer({ event, onClose, onViewSchool, onEditEvent, onDuplicateEvent, o
                   </div>
                 ) : null}
 
-                <div className="mt-3"><NoteHistoryList entries={getNoteHistory(event.noteAttribution)} isSchoolHoliday={isSchoolHoliday} canEdit={canEditNotes && canEdit} onEditNote={editPictureDayNoteFromDrawer} /></div>
-
-                {event.notes ? (
+                <PictureDayNoteGroups attribution={event.noteAttribution} notes={event.notes} eventDate={event.date} isSchoolHoliday={isSchoolHoliday} canEdit={canEditNotes && canEdit} onEditNote={editPictureDayNoteFromDrawer} plainNote={
                   editingNotesOnly ? (
                     <div className="mt-4 rounded-2xl border-2 border-[#AEBB9E] bg-[#F8FAF7] p-3 shadow-sm">
                       <div className="space-y-3">
@@ -9349,7 +9430,7 @@ function Drawer({ event, onClose, onViewSchool, onEditEvent, onDuplicateEvent, o
                       </div>
                     </div>
                   )
-                ) : null}
+                } />
               </div>
 
               {event.supabaseId ? <div className="rounded-2xl border border-zinc-200 bg-white/70 p-3"><div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 sm:text-xs"><History size={14} />Event Change History</div><div className="mt-0.5 text-[10px] text-zinc-500">Tracking began {EVENT_CHANGE_TRACKING_START_LABEL}</div></div><button type="button" onClick={() => setShowEventChangeHistory(value => !value)} className="shrink-0 rounded-full border border-zinc-200 bg-white px-3 py-1 text-[10px] font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:text-[11px]">{showEventChangeHistory ? 'Hide History' : `View History${eventChangeLog.length ? ` (${eventChangeLog.length})` : ''}`}</button></div>{eventChangeLogError ? <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{eventChangeLogError}</div> : null}{showEventChangeHistory ? <div className="mt-3 space-y-2">{eventChangeLogLoading ? <div className="text-xs text-zinc-500">Loading change history…</div> : null}{!eventChangeLogLoading && !eventChangeLog.length && !eventChangeLogError ? <div className="text-xs text-zinc-500">No event changes have been recorded since tracking began.</div> : null}{eventChangeLog.map(entry => <div key={entry.id} className="rounded-2xl border border-zinc-100 bg-cream/70 p-3"><div className="text-xs font-semibold text-zinc-800">{entry.changedByName || displayNameFromEmail(entry.changedByEmail || '')} <span className="font-normal text-zinc-500">• {formatEventMetaDateTime(entry.changedAt)}</span></div><div className="mt-1 text-xs font-semibold text-zinc-700">{entry.changeSummary}</div>{entry.changes.length > 1 ? <div className="mt-2 space-y-1 border-t border-zinc-100 pt-2">{entry.changes.map((change, index) => <div key={`${entry.id}-${change.field || index}-${index}`} className="text-[11px] leading-4 text-zinc-600">{change.summary || `${change.label}: ${change.before} → ${change.after}`}</div>)}</div> : null}</div>)}<div className="rounded-2xl border border-dashed border-zinc-200 bg-white/60 px-3 py-2 text-[11px] text-zinc-500">Change History tracking began • {EVENT_CHANGE_TRACKING_START_LABEL}. Earlier field-by-field changes were not recorded and are not reconstructed.</div></div> : null}</div> : null}
@@ -11174,11 +11255,11 @@ export default function SchedulerApp() {
       setEventsMessage('Your account has view-only access. Ask an Admin or Photographer to make scheduling changes.');
       return false;
     }
-    const previousEvent = previousEventOverride || [...(supabaseEvents || []), ...(localManualEvents || [])].find(item =>
+    const previousEvent = previousEventOverride || (event.duplicatedFromEventId && !event.supabaseId ? null : [...(supabaseEvents || []), ...(localManualEvents || [])].find(item =>
       item.id === event.id ||
       item.supabaseId === event.supabaseId ||
       (event.supabaseId && item.supabaseId === event.supabaseId)
-    );
+    ));
     const notesChanged = String(previousEvent?.notes || '') !== String(event?.notes || '');
     const newNote = String(event?.newNote || '').trim();
     const isNewEvent = !event?.supabaseId && !previousEvent?.supabaseId;
