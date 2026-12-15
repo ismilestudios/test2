@@ -1482,14 +1482,63 @@ function formatClockTime(value) {
   return raw;
 }
 
+// Arrival and start are independent, explicitly saved scheduling fields.
+// Never derive either from event titles, Picture Day Notes, or inherited notes.
+function getSavedEventTime(value) {
+  const raw = String(value ?? '').trim();
+  return !raw || raw.toUpperCase() === 'TBD' ? '' : raw;
+}
+
 function getEventTimeLabel(event) {
   if (String(event?.type || '').trim() === 'School Holiday Calendar') return 'All Day';
-  const arrival = event?.arrivalTime && event.arrivalTime !== 'TBD' ? formatClockTime(event.arrivalTime) : '';
-  const start = event?.time && event.time !== 'TBD' ? formatClockTime(event.time) : '';
-  if (arrival && start) return `Arrival ${arrival} · Start ${start}`;
-  if (arrival) return `Arrival ${arrival}`;
-  if (start) return `Start ${start}`;
-  return 'Time TBD';
+  const arrival = formatClockTime(getSavedEventTime(event?.arrivalTime));
+  const start = formatClockTime(getSavedEventTime(event?.time));
+  // Preserve the existing compact labels for non-shoot blocking events.
+  if (isTimeOffEvent(event)) {
+    if (arrival && start) return `Arrival ${arrival} · Start ${start}`;
+    if (arrival) return `Arrival ${arrival}`;
+    if (start) return `Start ${start}`;
+    return 'Time TBD';
+  }
+  return `Arrival ${arrival || 'TBD'} · Start ${start || 'TBD'}`;
+}
+
+// Older imports saved AM/PM text in the dedicated time fields. Convert only
+// those explicit field values for the native time picker, not the note text.
+// The original stored value remains in form state until the user edits it.
+function getEventTimeInputValue(value) {
+  const raw = getSavedEventTime(value);
+  const clock = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+  const meridiem = raw.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+  if (clock) {
+    const hour = Number(clock[1]);
+    const minute = Number(clock[2]);
+    if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) return `${String(hour).padStart(2, '0')}:${clock[2]}`;
+  } else if (meridiem) {
+    const hour = Number(meridiem[1]);
+    const minute = Number(meridiem[2] || '00');
+    if (hour >= 1 && hour <= 12 && minute >= 0 && minute <= 59) {
+      const hour24 = hour % 12 + (meridiem[3].toLowerCase() === 'pm' ? 12 : 0);
+      return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+function EventTimeInput({ label, value, onChange }) {
+  const saved = getSavedEventTime(value);
+  const inputValue = getEventTimeInputValue(value);
+  return (
+    <div className="rounded-3xl border border-zinc-200 bg-white/70 p-4">
+      <label className="block">
+        <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</div>
+        <input type="time" value={inputValue} onChange={e => onChange(e.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none ring-sage/30 focus:ring-4" />
+      </label>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+        <span>{!saved ? 'TBD — enter manually.' : (!inputValue ? `Saved value: ${saved}` : 'Saved time — confirm before the event.')}</span>
+      </div>
+    </div>
+  );
 }
 
 function weekBounds(date) {
@@ -6122,14 +6171,8 @@ function SchedulingModal({ school, photographers, assistants, events = [], onClo
                 </div>
                 <input type="date" min={seasonStart} max={seasonEnd} disabled={!isTwoDay} value={isTwoDay ? (endDate || addDays(date, 1)) : ''} onChange={(e) => setEndDate(e.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none ring-sage/30 focus:ring-4 disabled:bg-zinc-100 disabled:text-zinc-400" />
               </label>
-              <label className="rounded-3xl border border-zinc-200 bg-white/70 p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Arrival Time</div>
-                <input type="time" value={arrivalTime} onChange={(e) => setArrivalTime(e.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none ring-sage/30 focus:ring-4" />
-              </label>
-              <label className="rounded-3xl border border-zinc-200 bg-white/70 p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Start Time</div>
-                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none ring-sage/30 focus:ring-4" />
-              </label>
+              <EventTimeInput label="Arrival Time" value={arrivalTime} onChange={setArrivalTime} />
+              <EventTimeInput label="Start Time" value={startTime} onChange={setStartTime} />
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -6194,8 +6237,9 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
   const [date, setDate] = useState(initialEvent?.date || defaultDate);
   const [isTwoDay, setIsTwoDay] = useState(Boolean(initialEvent?.endDate && initialEvent.endDate !== initialEvent.date));
   const [endDate, setEndDate] = useState(initialEvent?.endDate || '');
-  const [arrivalTime, setArrivalTime] = useState(initialEvent?.arrivalTime || '');
-  const [startTime, setStartTime] = useState(initialEvent?.time && initialEvent.time !== 'TBD' ? initialEvent.time : '');
+  // Duplicates start with unconfirmed times, even when their notes are copied.
+  const [arrivalTime, setArrivalTime] = useState(isDuplicate ? '' : getSavedEventTime(initialEvent?.arrivalTime));
+  const [startTime, setStartTime] = useState(isDuplicate ? '' : getSavedEventTime(initialEvent?.time));
   const [title, setTitle] = useState(initialEvent?.title || '');
   const [schoolName, setSchoolName] = useState(initialEvent?.canonicalSchool || '');
   const [eventType, setEventType] = useState(initialEvent?.type || 'Fall Picture Day');
@@ -6355,7 +6399,7 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
               <div>
                 <Pill className="border-[#AEBB9E] bg-[#DDE8D2] text-zinc-800">{isDuplicate ? "Duplicate Event" : isEditing ? "Edit Event" : "Add Event"}</Pill>
                 <h2 className="mt-3 text-2xl font-semibold text-zinc-950">{isDuplicate ? "Duplicate event" : isEditing ? "Edit event" : "Create an event"}</h2>
-                <p className="mt-1 text-sm text-zinc-600">{isDuplicate ? "Review the copied details, adjust the date/type/timing, then save it as a new event." : "Optionally associate this event with a school/account, or leave it blank for internal/special events."}</p>
+                <p className="mt-1 text-sm text-zinc-600">{isDuplicate ? "Review the copied details and date/type. Arrival and start times must be entered manually for this new event." : "Optionally associate this event with a school/account, or leave it blank for internal/special events."}</p>
               </div>
               <button onClick={onClose} className="rounded-full bg-white p-2 text-zinc-500 hover:text-zinc-900"><X size={18} /></button>
             </div>
@@ -6376,16 +6420,8 @@ function AddEventModal({ photographers, assistants, events = [], schools = [], o
               </label>
               {!isInternalBlockingEvent ? (
                 <>
-                  <label className="rounded-3xl border border-zinc-200 bg-white/70 p-4">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Arrival Time</div>
-                    <input type="time" value={arrivalTime} onChange={(e) => setArrivalTime(e.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none ring-sage/30 focus:ring-4" />
-                    <div className="mt-2 text-xs text-zinc-500">When photographers arrive.</div>
-                  </label>
-                  <label className="rounded-3xl border border-zinc-200 bg-white/70 p-4">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Start Time</div>
-                    <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none ring-sage/30 focus:ring-4" />
-                    <div className="mt-2 text-xs text-zinc-500">When photographing starts.</div>
-                  </label>
+                  <EventTimeInput label="Arrival Time" value={arrivalTime} onChange={setArrivalTime} />
+                  <EventTimeInput label="Start Time" value={startTime} onChange={setStartTime} />
                 </>
               ) : null}
               <label className="rounded-3xl border border-zinc-200 bg-white/70 p-4 md:col-span-2">
@@ -9068,7 +9104,7 @@ function RecentlyAddedEventsModule({ events, onClick }) {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-zinc-950">{event.title}</div>
-                <div className="mt-1 text-xs text-zinc-500">{formatDate(event.date)} · {formatClockTime(event.time || 'TBD')}{event.canonicalSchool ? ` · ${event.canonicalSchool}` : ''}</div>
+                <div className="mt-1 text-xs text-zinc-500">{formatDate(event.date)} · {getEventTimeLabel(event)}{event.canonicalSchool ? ` · ${event.canonicalSchool}` : ''}</div>
                 <div className="mt-1 text-xs font-semibold text-zinc-600">Added {formatEventMetaDateTime((getEventAddedMeta(event) || {}).addedAt || event.createdAt) || 'recently'} by {(getEventAddedMeta(event) || {}).name || 'Before We Began Tracking'}</div>
               </div>
               <Pill className={TYPE_COLORS[event.type] || 'bg-zinc-100 text-zinc-800 border-zinc-200'}>{event.type}</Pill>
@@ -9127,7 +9163,7 @@ function RecentlyModifiedEventsModule({ events, onClick }) {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-zinc-950">{event.title}</div>
-                  <div className="mt-1 text-xs text-zinc-500">{formatDate(event.date)} · {formatClockTime(event.time || 'TBD')}{event.canonicalSchool ? ` · ${event.canonicalSchool}` : ''}</div>
+                  <div className="mt-1 text-xs text-zinc-500">{formatDate(event.date)} · {getEventTimeLabel(event)}{event.canonicalSchool ? ` · ${event.canonicalSchool}` : ''}</div>
                   <div className="mt-1 text-xs font-semibold text-zinc-600">Modified {formatEventMetaDateTime(editedAt) || 'recently'}{shouldShowEditor ? ` by ${editedName}` : ''}</div>
                 </div>
                 <Pill className={TYPE_COLORS[event.type] || 'bg-zinc-100 text-zinc-800 border-zinc-200'}>{event.type}</Pill>
@@ -9171,7 +9207,7 @@ function RemovedEventsModule({ events, onRestore, onPermanentDelete, canRestore 
                   {event.noAssistant ? <Pill className="border-zinc-200 bg-white text-zinc-700">No Assistant</Pill> : null}
                 </div>
                 <div className="mt-2 truncate text-sm font-semibold text-zinc-950">{event.title}</div>
-                <div className="mt-1 text-xs text-zinc-500">{formatDate(event.date)} · {formatClockTime(event.time || 'TBD')}{event.canonicalSchool ? ` · ${event.canonicalSchool}` : ''}</div>
+                <div className="mt-1 text-xs text-zinc-500">{formatDate(event.date)} · {getEventTimeLabel(event)}{event.canonicalSchool ? ` · ${event.canonicalSchool}` : ''}</div>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 {canRestore ? <button type="button" onClick={() => onRestore(event)} className="rounded-2xl border border-[#AEBB9E] bg-[#DDE8D2]/80 px-4 py-2 text-sm font-semibold text-zinc-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-[#DDE8D2]">Restore</button> : null}
@@ -11250,7 +11286,7 @@ export default function SchedulerApp() {
   }, [supabaseEvents, authReady, authEmail]);
   const scheduleSnapshotPending = hasSupabaseEnv() && (!authReady || (Boolean(authEmail) && !supabaseEventsLoaded));
   const scheduleSnapshotFailed = hasSupabaseEnv() && authReady && Boolean(authEmail) && !supabaseEventsLoaded && Boolean(eventsLoadError);
-  const handleScheduleEvent = async (event, previousEventOverride = null) => {
+  const handleScheduleEvent = async (event, previousEventOverride = null, { preserveSavedTimes = false } = {}) => {
     if (!canEditScheduler) {
       setEventsMessage('Your account has view-only access. Ask an Admin or Photographer to make scheduling changes.');
       return false;
@@ -11295,6 +11331,13 @@ export default function SchedulerApp() {
       source: eventWithId.source || 'manual_app'
     });
 
+    // Inline note edits must never overwrite timing fields, including changes
+    // another staff member may have saved since this event was opened.
+    if (preserveSavedTimes && eventWithId.supabaseId) {
+      delete row.arrival_time;
+      delete row.time;
+    }
+
     try {
       const query = supabase.from('events');
 
@@ -11327,7 +11370,9 @@ export default function SchedulerApp() {
       const auditResult = await recordEventChangeLog(
         supabase,
         confirmedEvent.supabaseId || data.id,
-        isNewEvent ? null : previousEvent,
+        isNewEvent ? null : (preserveSavedTimes && previousEvent ? {
+          ...previousEvent, arrivalTime: confirmedEvent.arrivalTime, time: confirmedEvent.time
+        } : previousEvent),
         confirmedEvent,
         authEmail
       );
@@ -11485,6 +11530,8 @@ export default function SchedulerApp() {
       status: 'Needs Photographers Assigned',
       photographers: [],
       assistants: [],
+      arrivalTime: '',
+      time: 'TBD',
       createdAt: null,
       updatedAt: null,
       duplicatedFromEventId: event.supabaseId || event.id || null,
@@ -11649,7 +11696,7 @@ export default function SchedulerApp() {
       <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} canAdmin={isAdminUser} />
       {canEditScheduler && addingEvent && <AddEventModal photographers={photographers} assistants={assistants} events={allEvents} schools={schools} onClose={() => setAddingEvent(false)} onSave={handleScheduleEvent} defaultDate={addingEventDefaultDate} sourceLabel={activeTab} authEmail={authEmail} canEditNotes={isAdminUser} />}
       {canEditScheduler && quickAssignment && <QuickAssignmentModal event={quickAssignment.event} mode={quickAssignment.mode} photographers={photographers} assistants={assistants} onClose={() => setQuickAssignment(null)} onSave={handleQuickAssignmentSave} />}
-      <Drawer event={selectedEventForDisplay} onClose={() => setSelected(null)} onEditEvent={(event) => { if (!canEditScheduler) return; setEditingEvent(event); setSelected(null); }} onDuplicateEvent={openDuplicateEvent} onRemoveEvent={handleRemoveEvent} onSavePictureDayNotes={async (event, patch = {}) => { const saved = await handleScheduleEvent({ ...event, ...patch }, event); if (saved) setSelected(saved); return saved; }} authEmail={authEmail} canRemove={isAdminUser} canEdit={canEditScheduler} canEditNotes={isAdminUser} onViewSchool={openLinkedSchoolFromEvent} />
+      <Drawer event={selectedEventForDisplay} onClose={() => setSelected(null)} onEditEvent={(event) => { if (!canEditScheduler) return; setEditingEvent(event); setSelected(null); }} onDuplicateEvent={openDuplicateEvent} onRemoveEvent={handleRemoveEvent} onSavePictureDayNotes={async (event, patch = {}) => { const saved = await handleScheduleEvent({ ...event, ...patch }, event, { preserveSavedTimes: true }); if (saved) setSelected(saved); return saved; }} authEmail={authEmail} canRemove={isAdminUser} canEdit={canEditScheduler} canEditNotes={isAdminUser} onViewSchool={openLinkedSchoolFromEvent} />
       {canEditScheduler && editingEvent && <AddEventModal photographers={photographers} assistants={assistants} events={allEvents} schools={schools} onClose={() => setEditingEvent(null)} onSave={async (event) => { const saved = await handleScheduleEvent(event); if (saved) setSelected(saved); return saved; }} defaultDate={editingEvent.date || selectedDate} sourceLabel="Edit Event" initialEvent={editingEvent} authEmail={authEmail} canEditNotes={isAdminUser} />}
       {canEditScheduler && duplicatingEvent && <AddEventModal photographers={photographers} assistants={assistants} events={allEvents} schools={schools} onClose={() => setDuplicatingEvent(null)} onSave={async (event) => { const saved = await handleScheduleEvent(event); if (saved) setDuplicatingEvent(null); return saved; }} defaultDate={duplicatingEvent.date || selectedDate} sourceLabel="Duplicate Event" initialEvent={duplicatingEvent} authEmail={authEmail} canEditNotes={isAdminUser} />}
     </main>
