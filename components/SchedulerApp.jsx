@@ -1,8 +1,8 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CalendarDays, Search, Users, ClipboardList, Clock, X, History, UserRoundCheck, CloudRain, Pencil, ChevronLeft, ChevronRight, Plus, Trash2, Image as ImageIcon, BarChart3, Wand2, AlertTriangle, Copy, School, GripVertical, Maximize2, Tag } from 'lucide-react';
+import { CalendarDays, Search, Users, ClipboardList, Clock, X, History, UserRoundCheck, CloudRain, Pencil, ChevronLeft, ChevronRight, Plus, Trash2, Image as ImageIcon, BarChart3, Wand2, AlertTriangle, Copy, School, GripVertical, Maximize2, Tag, Smartphone, Columns3, Menu, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { EVENTS, STATUSES, TYPE_COLORS, PHOTOGRAPHERS, ASSISTANTS, SCHOOLS, loadApprovedReferenceData } from '../lib/scheduleData';
 import AuthStatus from './AuthStatus';
 import { createClient, hasSupabaseEnv } from '../lib/supabase/client';
@@ -1819,7 +1819,21 @@ function Header({ query, setQuery, activeTab, setActiveTab, visibleTabs = tabs }
   const primaryTabs = visibleTabs.filter(tab => tab !== 'Admin');
   const showAdminTab = visibleTabs.includes('Admin');
   return (
-    <header className={`sticky top-0 z-50 border-b border-zinc-200/70 bg-[#F8FAF7]/95 shadow-[0_8px_24px_rgba(39,39,42,0.05)] backdrop-blur ${mobileViewCompact ? 'sm:py-0' : ''}`}>
+    <header className={`relative z-20 border-b border-zinc-200/70 bg-[#F8FAF7]/95 shadow-[0_8px_24px_rgba(39,39,42,0.05)] backdrop-blur sm:sticky sm:top-0 sm:z-50 ${mobileViewCompact ? 'sm:py-0' : ''}`}>
+      <div className="space-y-2 px-3 pb-2.5 pt-2 sm:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#AEBB9E] bg-white shadow-sm"><img src="/scheduler-icon-192.png" alt="" className="h-10 w-10 object-contain" /></span>
+          <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[21px] font-bold leading-tight tracking-tight text-zinc-950">
+            Scheduler <span className="text-sm font-medium tracking-normal text-zinc-500" title={`Last updated: ${SCHEDULER_LAST_UPDATED}`}>v{SCHEDULER_VERSION}</span>
+          </h1>
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" size={18} aria-hidden="true" />
+          <input type="search" aria-label="Search Scheduler" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search Scheduler…" className="h-11 w-full min-w-0 rounded-2xl border border-zinc-200 bg-white/90 pl-10 pr-11 text-base outline-none ring-sage/30 focus:ring-2" />
+          {query ? <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-2xl text-zinc-500"><X size={17} /></button> : null}
+        </div>
+      </div>
+      <div className="hidden sm:block">
       <div className={`mx-auto max-w-[1500px] ${mobileViewCompact ? 'px-2 sm:px-6' : 'px-4 sm:px-6'} ${mobileViewCompact ? 'py-2 sm:py-4' : 'py-3 sm:py-4'}`}>
         <div className={`flex flex-col lg:flex-row lg:items-center lg:justify-between ${mobileViewCompact ? 'gap-2 sm:gap-4' : 'gap-3 sm:gap-4'}`}>
           <div>
@@ -1862,35 +1876,79 @@ function Header({ query, setQuery, activeTab, setActiveTab, visibleTabs = tabs }
           </div>
         </div>
       </div>
+      </div>
     </header>
   );
 }
 
 
-function MobileBottomNav({ activeTab, setActiveTab, canAdmin = false }) {
+function MobileBottomNav({ activeTab, setActiveTab, visibleTabs = tabs }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef(null);
   const mobileTabs = [
-    { label: 'Overview', tab: 'Overview' },
-    { label: 'Mobile', tab: 'Mobile View' },
-    { label: 'Calendar', tab: 'Calendar View' },
-    { label: 'Board', tab: 'The Board' },
-    { label: 'Schools', tab: 'School List' },
-    ...(canAdmin ? [{ label: 'Admin', tab: 'Admin' }] : [])
-  ];
+    { label: 'Calendar', tab: 'Calendar View', icon: CalendarDays },
+    { label: 'Mobile', tab: 'Mobile View', icon: Smartphone },
+    { label: 'Board', tab: 'The Board', icon: Columns3 },
+    { label: 'Schools', tab: 'School List', icon: School }
+  ].filter(item => visibleTabs.includes(item.tab));
+  const secondaryTabs = visibleTabs.filter(tab => !mobileTabs.some(item => item.tab === tab));
+  const moreActive = !mobileTabs.some(item => item.tab === activeTab);
+  const navigate = (tab) => {
+    setMoreOpen(false);
+    if (tab !== activeTab) {
+      setActiveTab(tab);
+      scrollSchedulerPageToTop();
+    }
+  };
+
+  useEffect(() => { setMoreOpen(false); }, [activeTab]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false);
+        moreButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [moreOpen]);
+
   return (
-    <nav className="fixed inset-x-3 bottom-3 z-40 rounded-[1.5rem] border border-zinc-200 bg-white/95 p-1 shadow-2xl backdrop-blur sm:hidden">
-      <div className={`grid gap-1 ${canAdmin ? 'grid-cols-6' : 'grid-cols-5'}`}>
-        {mobileTabs.map(item => (
-          <button
-            key={item.tab}
-            type="button"
-            onClick={() => setActiveTab(item.tab)}
-            className={`rounded-2xl px-2 py-3 text-xs font-semibold transition ${activeTab === item.tab ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-cream'}`}
-          >
-            {item.label}
+    <>
+      {moreOpen ? <button type="button" aria-label="Close more navigation" tabIndex={-1} onClick={() => setMoreOpen(false)} className="fixed inset-0 z-30 cursor-default bg-zinc-950/15 sm:hidden" /> : null}
+      <nav aria-label="Mobile navigation" className="scheduler-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white shadow-[0_-4px_20px_rgba(39,39,42,0.06)] sm:hidden">
+        {moreOpen ? (
+          <div id="scheduler-mobile-more" className="scheduler-mobile-more absolute inset-x-2 bottom-full mb-2 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3 shadow-xl">
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <div className="text-sm font-bold text-zinc-900">More</div>
+              <button type="button" aria-label="Close more navigation" onClick={() => { setMoreOpen(false); moreButtonRef.current?.focus(); }} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-zinc-600"><X size={18} /></button>
+            </div>
+            <div className="space-y-1">
+              {secondaryTabs.map(tab => (
+                <button key={tab} type="button" onClick={() => navigate(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold ${activeTab === tab ? 'bg-[#DDE8D2] text-[#34482c]' : 'bg-zinc-50 text-zinc-700'}`}>
+                  {tab}<ChevronRight size={16} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 border-t border-zinc-100 pt-3">
+              <AuthStatus />
+              <p className="mt-2 text-xs text-zinc-500">Scheduler v{SCHEDULER_VERSION} · Last updated {SCHEDULER_LAST_UPDATED}</p>
+            </div>
+          </div>
+        ) : null}
+        <div className="grid grid-cols-5 gap-0.5 px-1.5 py-1.5">
+          {mobileTabs.map(({ label, tab, icon: Icon }) => (
+            <button key={tab} type="button" onClick={() => navigate(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[11px] font-semibold leading-tight transition ${activeTab === tab ? 'bg-[#DDE8D2] text-[#34482c]' : 'text-zinc-600 hover:bg-cream'}`}>
+              <Icon size={22} strokeWidth={1.9} aria-hidden="true" /><span>{label}</span>
+            </button>
+          ))}
+          <button ref={moreButtonRef} type="button" onClick={() => setMoreOpen(open => !open)} aria-expanded={moreOpen} aria-controls={moreOpen ? 'scheduler-mobile-more' : undefined} aria-current={moreActive ? 'page' : undefined} className={`flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[11px] font-semibold leading-tight transition ${moreActive || moreOpen ? 'bg-[#DDE8D2] text-[#34482c]' : 'text-zinc-600 hover:bg-cream'}`}>
+            <Menu size={22} strokeWidth={1.9} aria-hidden="true" /><span>More</span>
           </button>
-        ))}
-      </div>
-    </nav>
+        </div>
+      </nav>
+    </>
   );
 }
 
@@ -4565,91 +4623,162 @@ function getCalendarMonthCells(month) {
   return cells;
 }
 
-function MobileMonthView({ events, month, onClick, selectedDate, setSelectedDate, setViewMode, onAddEvent }) {
+// Phone-only color swatches use stronger fills from the existing event palette;
+// desktop TYPE_COLORS and event type semantics remain unchanged.
+const PHONE_CALENDAR_TONES = {
+  'Fall Picture Day': { mark: 'bg-[#9DB48A] text-zinc-950', card: 'bg-[#EDF2E7] border-[#C9D7BC]', accent: 'bg-[#7F936D]' },
+  'Spring Picture Day': { mark: 'bg-emerald-300 text-emerald-950', card: 'bg-emerald-50 border-emerald-200', accent: 'bg-emerald-500' },
+  'Makeup Day': { mark: 'bg-rose-300 text-rose-950', card: 'bg-rose-50 border-rose-200', accent: 'bg-rose-500' },
+  Sports: { mark: 'bg-yellow-300 text-yellow-950', card: 'bg-yellow-50 border-yellow-200', accent: 'bg-yellow-500' },
+  Seniors: { mark: 'bg-amber-400 text-amber-950', card: 'bg-amber-100 border-amber-300', accent: 'bg-amber-500' },
+  'Rain Date': { mark: 'bg-sky-200 text-sky-950', card: 'bg-sky-50 border-sky-200', accent: 'bg-sky-400' },
+  'Call or Meeting': { mark: 'bg-zinc-700 text-white', card: 'bg-zinc-100 border-zinc-300', accent: 'bg-zinc-700' },
+  'Edit Day': { mark: 'bg-zinc-200 text-zinc-900 border border-zinc-400', card: 'bg-zinc-50 border-zinc-200', accent: 'bg-zinc-400' },
+  'Time Off': { mark: 'bg-zinc-400 text-zinc-950', card: 'bg-zinc-100 border-zinc-300', accent: 'bg-zinc-500' },
+  'Personal Appointment': { mark: 'bg-zinc-400 text-zinc-950', card: 'bg-zinc-100 border-zinc-300', accent: 'bg-zinc-500' },
+  'School Holiday Calendar': { mark: 'bg-zinc-400 text-zinc-950', card: 'bg-zinc-100 border-zinc-300', accent: 'bg-zinc-500' },
+  'Special Event': { mark: 'bg-blue-300 text-blue-950', card: 'bg-blue-50 border-blue-200', accent: 'bg-blue-500' },
+  Headshots: { mark: 'bg-blue-300 text-blue-950', card: 'bg-blue-50 border-blue-200', accent: 'bg-blue-500' },
+  'Family Photos': { mark: 'bg-blue-300 text-blue-950', card: 'bg-blue-50 border-blue-200', accent: 'bg-blue-500' },
+  'Photo Booth': { mark: 'bg-pink-300 text-pink-950', card: 'bg-pink-50 border-pink-200', accent: 'bg-pink-500' },
+  'Studio Assigned Schools (SAS)': { mark: 'bg-purple-500 text-white', card: 'bg-purple-100 border-purple-300', accent: 'bg-purple-800' }
+};
+const PHONE_CALENDAR_FALLBACK_TONE = { mark: 'bg-zinc-300 text-zinc-900', card: 'bg-zinc-50 border-zinc-200', accent: 'bg-zinc-400' };
+const getPhoneCalendarTone = (type) => PHONE_CALENDAR_TONES[type] || PHONE_CALENDAR_FALLBACK_TONE;
+
+// Keep at most three visible markers per day. Prefer spanning events to retain
+// the visual continuity of multi-day shoots/time off. Hidden occurrences remain
+// in the day agenda, and each day shows its own accurate overflow count.
+function buildPhoneCalendarWeek(events, cells) {
+  const segments = buildMonthWeekSegments(events, cells.map(cell => cell.date), null);
+  const ordered = [...segments].sort((a, b) => (b.span > 1 ? 1 : 0) - (a.span > 1 ? 1 : 0) || b.span - a.span);
+  const occupied = Array(3).fill(0);
+  const counts = Array(7).fill(0);
+  const hidden = Array(7).fill(0);
+  const visible = [];
+  ordered.forEach(segment => {
+    const mask = ((1 << segment.span) - 1) << segment.startCol;
+    for (let col = segment.startCol; col <= segment.endCol; col++) counts[col]++;
+    const lane = occupied.findIndex(row => (row & mask) === 0);
+    if (lane < 0) {
+      for (let col = segment.startCol; col <= segment.endCol; col++) hidden[col]++;
+      return;
+    }
+    occupied[lane] |= mask;
+    visible.push({ ...segment, row: lane });
+  });
+  return { cells, visible, counts, hidden };
+}
+
+function sortPhoneAgendaEvents(events) {
+  return [...events].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')) || String(a.title || '').localeCompare(String(b.title || '')));
+}
+
+function PhoneAgendaEvent({ event, date, onClick, showStaff = false }) {
+  const tone = getPhoneCalendarTone(event.type);
+  const category = event.type === 'Studio Assigned Schools (SAS)' ? 'SAS' : (event.type || 'Event');
+  const multiDay = event.endDate && event.endDate !== event.date;
+  const showAssignment = showStaff && !isTimeOffEvent(event);
+  const photographers = showAssignment ? formatPrimaryPhotographerList(getScheduleLivePhotographersForDate(event, date), 'TBD', event) : '';
+  const assistants = showAssignment ? formatAssistantAssignmentForDate(event, date) : '';
+  return (
+    <button type="button" onClick={() => onClick(event)} className={`relative flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border py-2.5 pl-4 pr-2.5 text-left transition active:opacity-75 ${tone.card}`}>
+      <span className={`absolute inset-y-0 left-0 w-1.5 ${tone.accent}`} aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-bold leading-5 text-zinc-950">{event.localBackupOnly ? '⚠ ' : ''}{event.title || 'Untitled event'}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-4 text-zinc-600">
+          <span className="rounded-full border border-zinc-300/70 bg-white/70 px-1.5 py-0.5 font-semibold text-zinc-800">{category}</span>
+          <span>{getEventTimeLabel(event)}</span>
+        </span>
+        {multiDay ? <span className="mt-1 block text-[11px] font-medium text-zinc-600">{shortDate(event.date)} – {shortDate(event.endDate)}</span> : null}
+        {showAssignment ? <span className="mt-1.5 block space-y-0.5 text-xs leading-4 text-zinc-700"><span className="block break-words">Photographers: {photographers}</span><span className="block break-words">Assistants: {assistants}</span></span> : null}
+      </span>
+      <ChevronRight size={17} className="shrink-0 text-zinc-500" aria-hidden="true" />
+    </button>
+  );
+}
+
+function PhoneDayAgenda({ date, events, onClick, showStaff = false, emptyMessage = '' }) {
+  const dayEvents = useMemo(() => sortPhoneAgendaEvents(events.filter(event => isDateInEventRange(event, date))), [date, events]);
+  const holidays = getHolidayLabels(date);
+  const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  return (
+    <section aria-label={`Events for ${formatDate(date)}`} className="min-w-0 space-y-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="min-w-0 text-[15px] font-bold leading-5 tracking-tight text-[#34482c]">{dayLabel}</h2>
+        <span className="shrink-0 text-xs font-medium text-zinc-500">{dayEvents.length} {dayEvents.length === 1 ? 'event' : 'events'}</span>
+      </div>
+      {holidays.length ? <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-950">{holidays.join(' · ')}</div> : null}
+      {dayEvents.length ? dayEvents.map(event => <PhoneAgendaEvent key={event.id} event={event} date={date} onClick={onClick} showStaff={showStaff} />) : <div className="rounded-xl border border-dashed border-zinc-200 bg-white/70 px-3 py-3 text-sm text-zinc-500">{emptyMessage || 'No events scheduled.'}</div>}
+    </section>
+  );
+}
+
+function MobileMonthView({ events, month, onClick, selectedDate, onSelectDate, emptyMessage = '' }) {
+  const agendaRef = useRef(null);
+  const selectDay = (date) => {
+    onSelectDate(date);
+    // On short screens reveal the start of the agenda without jumping past the
+    // calendar unnecessarily. Normal-height phones keep their current scroll.
+    window.requestAnimationFrame(() => {
+      const agenda = agendaRef.current;
+      if (!agenda) return;
+      const top = agenda.getBoundingClientRect().top;
+      const nav = document.querySelector('.scheduler-mobile-nav');
+      const visibleBottom = nav ? Math.min(window.innerHeight, nav.getBoundingClientRect().top) : window.innerHeight;
+      const amount = Math.min(Math.max(0, top - 8), Math.max(0, top + 88 - visibleBottom));
+      if (amount > 0) window.scrollBy({ top: amount, behavior: 'auto' });
+    });
+  };
   const cells = useMemo(() => getCalendarMonthCells(month), [month]);
+  const monthEvents = useMemo(() => events.filter(event => event?.date && event.date <= cells[cells.length - 1].date && (event.endDate || event.date) >= cells[0].date), [events, cells]);
   const weekLayouts = useMemo(() => {
     const weeks = [];
-    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-    return weeks.map(weekDays => {
-      const dates = weekDays.map(cell => cell.date);
-      const segments = buildMonthWeekSegments(events, dates, null);
-      const visibleRows = Math.max(2, segments.reduce((max, segment) => Math.max(max, segment.row + 1), 0));
-      const eventLayerTop = 22;
-      const rowMinHeight = Math.max(72, eventLayerTop + 3 + (visibleRows * 19));
-      return { weekDays, segments, eventLayerTop, rowMinHeight };
-    });
-  }, [cells, events]);
-  const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
+    for (let i = 0; i < cells.length; i += 7) weeks.push(buildPhoneCalendarWeek(monthEvents, cells.slice(i, i + 7)));
+    return weeks;
+  }, [cells, monthEvents]);
+  const today = todayKey();
   return (
-    <div className="-mx-px rounded-none border-y border-zinc-200 bg-white/70 p-0.5 shadow-sm sm:hidden">
-      <div className="grid grid-cols-7 border-b border-zinc-200 pb-1 text-center text-[10px] font-black uppercase tracking-wide text-zinc-500">
-        {dayNames.map((day, index) => <div key={`${day}-${index}`}>{day}</div>)}
-      </div>
-      <div className="mt-1 space-y-1">
-        {weekLayouts.map(({ weekDays, segments, eventLayerTop, rowMinHeight }, weekIndex) => {
-          return (
-            <div key={`mobile-week-${weekIndex}`} className="relative grid grid-cols-7 overflow-hidden rounded-xl border border-zinc-100" style={{ minHeight: rowMinHeight }}>
-              {weekDays.map((cell) => {
+    <div className="min-w-0 space-y-3">
+      <div>
+        <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div key={day}>{day}</div>)}
+        </div>
+        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white/85" aria-label={monthLabel(month)}>
+          {weekLayouts.map(({ cells: weekDays, visible, counts, hidden }, weekIndex) => (
+            <div key={weekDays[0].date} className={`relative grid grid-cols-7 ${weekIndex ? 'border-t border-zinc-200' : ''}`}>
+              {weekDays.map((cell, col) => {
                 const date = cell.date;
                 const isSelected = selectedDate === date;
                 const holidays = getHolidayLabels(date);
                 return (
-                  <button
-                    key={date}
-                    type="button"
-                    onDoubleClick={() => { setSelectedDate(date); onAddEvent?.(date); }}
-                    onClick={() => { setSelectedDate(date); setViewMode('Week'); }}
-                    className={`relative min-h-[72px] border-r border-zinc-100 p-1 text-left last:border-r-0 ${isSelected ? 'bg-[#DDE8D2]/70' : cell.inCurrentMonth ? 'bg-white/45' : 'bg-zinc-50/70 opacity-60'}`}
-                    title={holidays.length ? holidays.join(', ') : undefined}
-                  >
-                    <div className="absolute inset-x-1 top-1 z-20 flex min-w-0 items-center gap-1 overflow-hidden">
-                      <span className={`shrink-0 text-[10px] font-black leading-none ${isSelected ? 'text-zinc-950' : cell.inCurrentMonth ? 'text-zinc-650' : 'text-zinc-400'}`}>{Number(date.slice(-2))}</span>
-                      {holidays.length ? <span className="min-w-0 truncate text-[7px] font-semibold italic leading-none text-zinc-500" aria-label={holidays.join(', ')}>{holidays.join(', ')}</span> : null}
-                    </div>
+                  <button key={date} type="button" onClick={() => selectDay(date)} aria-pressed={isSelected} aria-current={date === today ? 'date' : undefined} aria-label={`${formatDate(date)}, ${counts[col]} ${counts[col] === 1 ? 'event' : 'events'}${hidden[col] ? `, ${hidden[col]} additional events` : ''}${holidays.length ? `, ${holidays.join(', ')}` : ''}`} className={`relative h-[64px] min-w-0 border-r border-zinc-100 text-left outline-offset-[-2px] last:border-r-0 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#657D51] ${isSelected ? 'bg-[#DDE8D2]' : cell.inCurrentMonth ? 'bg-white/60' : 'bg-zinc-50/90'}`}>
+                    <span className={`absolute left-1.5 top-0.5 text-[12px] font-bold leading-4 ${date === today ? 'rounded px-0.5 text-[#38592e] underline decoration-2 underline-offset-2' : isSelected || cell.inCurrentMonth ? 'text-zinc-900' : 'text-zinc-400'}`}>{Number(date.slice(-2))}</span>
+                    {holidays.length ? <span title={holidays.join(', ')} className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-1 ring-white" aria-hidden="true" /> : null}
+                    {hidden[col] > 0 ? <span className="absolute bottom-0.5 right-1 rounded bg-white/75 px-0.5 text-[10px] font-bold leading-3 text-zinc-600" aria-hidden="true">+{hidden[col]}</span> : null}
                   </button>
                 );
               })}
-              <div className="pointer-events-none absolute left-0 right-0 z-10 grid grid-cols-7 gap-x-0 gap-y-0.5 px-0.5" style={{ top: eventLayerTop }}>
-                {segments.map(segment => {
-                  const { event, segmentStart, segmentEnd, isMultiDay } = segment;
-                  const startsOnTrueStart = segmentStart === event.date;
-                  const endsOnTrueEnd = segmentEnd === (event.endDate || event.date);
-                  const roundedClass = isMultiDay
-                    ? `${startsOnTrueStart ? 'rounded-l-full' : 'rounded-l-sm'} ${endsOnTrueEnd ? 'rounded-r-full' : 'rounded-r-sm'}`
-                    : 'rounded-full';
-                  const labelPrefix = event.localBackupOnly ? '⚠ ' : '';
+              <div className="pointer-events-none absolute inset-x-0 top-[20px] grid grid-cols-7 gap-y-0.5" aria-hidden="true">
+                {visible.map(({ event, segmentStart, segmentEnd, startCol, span, row, isMultiDay }) => {
+                  const startRound = !isMultiDay || segmentStart === event.date ? 'rounded-l-full' : 'rounded-l-sm';
+                  const endRound = !isMultiDay || segmentEnd === (event.endDate || event.date) ? 'rounded-r-full' : 'rounded-r-sm';
                   return (
-                    <button
-                      key={`${event.id}-${segmentStart}-${segmentEnd}`}
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); onClick(event); }}
-                      className={`pointer-events-auto relative min-w-0 overflow-hidden truncate border px-1 py-0.5 text-left text-[8.5px] font-bold leading-3 ${event.type === 'Studio Assigned Schools (SAS)' ? 'pl-2' : ''} ${roundedClass} ${TYPE_COLORS[event.type] || 'bg-zinc-100 text-zinc-800 border-zinc-200'}`}
-                      style={{ gridColumn: `${segment.startCol + 1} / span ${segment.span}`, gridRow: segment.row + 1 }}
-                      title={isMultiDay ? `${event.title} • ${getEventDateLabel(event)}` : event.title}
-                    >
-                      {event.type === 'Studio Assigned Schools (SAS)' ? <span className="absolute inset-y-0 left-0 w-1 bg-purple-950" aria-hidden="true" /> : null}
-                      {labelPrefix}{event.title}
-                    </button>
+                    <span key={`${event.id}-${segmentStart}-${segmentEnd}`} className={`mx-[2px] block h-[8px] min-w-0 overflow-hidden truncate px-1 text-[7px] font-semibold leading-[8px] ${startRound} ${endRound} ${getPhoneCalendarTone(event.type).mark}`} style={{ gridColumn: `${startCol + 1} / span ${span}`, gridRow: row + 1 }}>
+                      {isMultiDay && span >= 3 ? event.title : ''}
+                    </span>
                   );
                 })}
               </div>
             </div>
-          );
-        })}
-      </div>
-      <div className="mt-2 rounded-2xl border border-zinc-200 bg-cream/70 p-2">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-wide text-zinc-500">Selected Week</div>
-            <div className="mt-0.5 text-xs font-black text-zinc-950">{shortDate(weekBounds(selectedDate).start)} – {shortDate(weekBounds(selectedDate).end)}</div>
-          </div>
-          <button type="button" onClick={() => setViewMode('Week')} className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-[10px] font-black text-zinc-700">Open Week</button>
+          ))}
         </div>
       </div>
+      <div ref={agendaRef}><PhoneDayAgenda date={selectedDate} events={monthEvents} onClick={onClick} emptyMessage={emptyMessage} /></div>
     </div>
   );
 }
+
 
 function MonthView({ events, month, onClick, selectedDate, setSelectedDate, setViewMode, onAddEvent, emptyMessage = '' }) {
   const cells = useMemo(() => getCalendarMonthCells(month), [month]);
@@ -4674,7 +4803,6 @@ function MonthView({ events, month, onClick, selectedDate, setSelectedDate, setV
 
   return (
     <>
-      <MobileMonthView events={visibleMonthEvents} month={month} onClick={onClick} selectedDate={selectedDate} setSelectedDate={setSelectedDate} setViewMode={setViewMode} onAddEvent={onAddEvent} />
       <div className="hidden overflow-x-auto rounded-3xl border border-zinc-200 bg-white/60 p-3 shadow-sm sm:block sm:p-4">
       <div className="min-w-[560px] sm:min-w-0">
         <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -8723,8 +8851,137 @@ function eventMatchesCalendarFilter(event = {}, filterValue = 'all') {
   return option.types.includes(String(event?.type || '').trim());
 }
 
+// Match Tailwind's existing sm breakpoint. Only mount one calendar layout,
+// so phones no longer render the heavyweight desktop month/week DOM invisibly.
+const PHONE_CALENDAR_MEDIA = '(max-width: 639.98px)';
+function subscribePhoneCalendar(callback) {
+  const media = window.matchMedia(PHONE_CALENDAR_MEDIA);
+  if (media.addEventListener) {
+    media.addEventListener('change', callback);
+    return () => media.removeEventListener('change', callback);
+  }
+  media.addListener(callback);
+  return () => media.removeListener(callback);
+}
+function getPhoneCalendarSnapshot() {
+  return typeof window !== 'undefined' && window.matchMedia(PHONE_CALENDAR_MEDIA).matches;
+}
+function getServerPhoneCalendarSnapshot() { return false; }
+
+const PHONE_KEY_ITEMS = [
+  ['Fall Picture Day', 'Fall'], ['Spring Picture Day', 'Spring'], ['Makeup Day', 'Makeup'], ['Sports', 'Sports'],
+  ['Special Event', 'Events'], ['Studio Assigned Schools (SAS)', 'SAS'], ['Seniors', 'Seniors'], ['Rain Date', 'Rain Date'],
+  ['Call or Meeting', 'Call or Meeting'], ['Edit Day', 'Edit Day'], ['Time Off', 'Time Off / Personal Appointment'],
+  ['School Holiday Calendar', 'School Holiday Calendar'], ['Photo Booth', 'Photo Booth']
+];
+
+function PhoneCalendarKey() {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white/85">
+      <button type="button" onClick={() => setExpanded(open => !open)} aria-expanded={expanded} aria-controls={expanded ? 'phone-calendar-key-panel' : undefined} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left">
+        <span className="shrink-0 text-xs font-bold text-[#34482c]">Calendar Key</span>
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5" aria-hidden="true">
+          {PHONE_KEY_ITEMS.slice(0, 6).map(([type]) => <span key={type} className={`h-2.5 w-2.5 shrink-0 rounded-full ${getPhoneCalendarTone(type).mark}`} />)}
+        </span>
+        <ChevronDown size={16} className={`shrink-0 text-zinc-500 transition ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {expanded ? <div id="phone-calendar-key-panel" className="flex flex-wrap gap-1.5 border-t border-zinc-100 p-2">
+        {PHONE_KEY_ITEMS.map(([type, label]) => <span key={type} className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold text-zinc-800 ${getPhoneCalendarTone(type).card}`}><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${getPhoneCalendarTone(type).mark}`} aria-hidden="true" />{type === 'Special Event' ? 'Special Events / Headshots / Family Photos' : type === 'Time Off' ? label : type}</span>)}
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-950"><span className="h-2 w-2 rounded-full bg-amber-500" /> Holiday</span>
+      </div> : null}
+    </div>
+  );
+}
+
+function PhoneWeekAgenda({ events, rolloutEvents, date, onClick, rolloutCapacityOverrides, emptyMessage }) {
+  const { start, end } = weekBounds(date);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const weekEvents = useMemo(() => events.filter(event => event?.date && event.date <= end && (event.endDate || event.date) >= start), [events, start, end]);
+  const rollouts = getRolloutCountForDateRange(rolloutEvents, start, end);
+  const weeklyCapacity = getWeeklyRolloutCapacity(start, rolloutCapacityOverrides);
+  const tone = getCapacityTone(rollouts, weeklyCapacity);
+  const photographerSummary = useMemo(() => getPhotographerRolloutSummaryForDateRange(rolloutEvents, start, end), [rolloutEvents, start, end]);
+  return (
+    <div className="space-y-3">
+      <section className={`rounded-xl border p-3 ${tone.className}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-bold">Weekly Rollouts <span className="ml-1 text-base">{rollouts} / {weeklyCapacity}</span></div>
+          <Pill className="border-current bg-white/60 text-current">{tone.label}</Pill>
+        </div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/70"><div className={`h-full rounded-full ${tone.barClassName}`} style={{ width: `${Math.min(100, Math.round(rollouts / weeklyCapacity * 100))}%` }} /></div>
+        <details className="mt-1.5 rounded-lg">
+          <summary className="cursor-pointer py-1 text-xs font-semibold">Photographer load</summary>
+          <div className="mt-1 space-y-1">
+            {photographerSummary.length ? photographerSummary.map(([name, count]) => <div key={name} className="flex items-center justify-between gap-2 rounded-lg bg-white/60 px-2 py-1.5 text-xs"><span className="min-w-0 break-words font-medium">{name}</span><span className="shrink-0">{count} rollout{count === 1 ? '' : 's'}</span></div>) : <p className="text-xs">No photographers assigned this week yet.</p>}
+          </div>
+        </details>
+      </section>
+      {days.map(day => <PhoneDayAgenda key={day} date={day} events={weekEvents} onClick={onClick} emptyMessage={emptyMessage} />)}
+    </div>
+  );
+}
+
+function PhoneCalendarView({ viewMode, setViewMode, events, rolloutEvents, month, setMonth, selectedDate, setSelectedDate, onClick, onAddEvent, rolloutCapacityOverrides, calendarFilter, setCalendarFilter, selectedFilter, emptyMessage }) {
+  const [filterOpen, setFilterOpen] = useState(false);
+  const isFiltered = calendarFilter !== 'all';
+  // Other existing views can update the shared selected date independently.
+  // Stay in the displayed month; if needed use its first day until a date is chosen.
+  const date = viewMode === 'Month' && monthKey(selectedDate) !== month ? `${month}-01` : selectedDate;
+  const selectDate = (nextDate) => {
+    setSelectedDate(nextDate);
+    setMonth(monthKey(nextDate));
+  };
+  const move = (delta) => {
+    if (viewMode === 'Month') selectDate(`${addMonths(month, delta)}-01`);
+    else selectDate(addDays(date, viewMode === 'Week' ? delta * 7 : delta));
+  };
+  const changeMode = (mode) => {
+    selectDate(date);
+    setViewMode(mode);
+  };
+  const { start, end } = weekBounds(date);
+  const compactDate = (value) => new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const label = viewMode === 'Month' ? monthLabel(month) : viewMode === 'Week' ? `${compactDate(start)} – ${compactDate(end)}, ${end.slice(0, 4)}` : new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const controlClass = 'inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white/85 font-semibold text-zinc-700 active:bg-zinc-100';
+  return (
+    <div className="min-w-0 space-y-2 px-2.5">
+      <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-1.5">
+        <button type="button" onClick={() => move(-1)} aria-label={`Previous ${viewMode.toLowerCase()}`} className={controlClass}><ChevronLeft size={20} aria-hidden="true" /></button>
+        <h2 className="flex min-h-11 min-w-0 items-center justify-center rounded-xl bg-[#DDE8D2] px-1.5 py-1 text-center text-[15px] font-bold leading-tight text-[#34482c]" aria-live="polite">{label}</h2>
+        <button type="button" onClick={() => move(1)} aria-label={`Next ${viewMode.toLowerCase()}`} className={controlClass}><ChevronRight size={20} aria-hidden="true" /></button>
+      </div>
+      <div className="flex min-w-0 items-stretch gap-1.5">
+        <button type="button" onClick={() => selectDate(todayKey())} className={`${controlClass} px-2.5 text-xs text-[#34482c]`}>Today</button>
+        <div role="group" aria-label="Calendar view" className="grid min-w-0 flex-1 grid-cols-3 rounded-xl border border-zinc-200 bg-white/85 p-0.5">
+          {['Month', 'Week', 'Day'].map(mode => <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => changeMode(mode)} className={`min-w-0 rounded-lg px-0.5 text-[12px] font-semibold ${viewMode === mode ? 'bg-[#597549] text-white' : 'text-zinc-700'}`}>{mode}</button>)}
+        </div>
+        <button type="button" aria-label="Filter calendar events" aria-expanded={filterOpen} aria-controls={filterOpen ? 'phone-calendar-filter-panel' : undefined} onClick={() => setFilterOpen(open => !open)} className={`relative w-11 ${controlClass} ${isFiltered ? '!border-amber-400 !bg-amber-100 !text-amber-950' : filterOpen ? '!border-[#AEBB9E] !bg-[#DDE8D2]' : ''}`}><SlidersHorizontal size={18} aria-hidden="true" />{isFiltered ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" /> : null}</button>
+        {onAddEvent ? <button type="button" onClick={() => onAddEvent(date)} aria-label={`Add event on ${formatDate(date)}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#597549] text-white active:bg-[#405a34]"><Plus size={22} aria-hidden="true" /></button> : null}
+      </div>
+      {filterOpen ? <div id="phone-calendar-filter-panel" className="rounded-xl border border-zinc-200 bg-white p-2.5">
+        <label htmlFor="phone-calendar-event-filter" className="mb-1 block text-xs font-semibold text-zinc-600">Show events</label>
+        <select id="phone-calendar-event-filter" value={calendarFilter} onChange={event => { setCalendarFilter(event.target.value); setFilterOpen(false); }} className="min-h-11 w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-2 text-base font-medium text-zinc-900">
+          {CALENDAR_FILTER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div> : null}
+      {isFiltered ? <div className="flex min-w-0 items-center gap-2 rounded-xl border border-amber-400 bg-amber-100 px-2.5 py-2 text-amber-950" role="status">
+        <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+        <div className="min-w-0 flex-1"><div className="text-xs font-bold leading-4">Filter mode: {selectedFilter.shortLabel}</div><div className="text-[11px] leading-4">Other events hidden · rollout totals unchanged.</div></div>
+        <button type="button" onClick={() => { setCalendarFilter('all'); setFilterOpen(false); }} className="min-h-9 shrink-0 rounded-lg border border-amber-400 bg-white px-2 text-xs font-bold">Show All</button>
+      </div> : null}
+      <PhoneCalendarKey />
+      {viewMode === 'Month' ? <MobileMonthView events={events} month={month} selectedDate={date} onSelectDate={selectDate} onClick={onClick} emptyMessage={emptyMessage} /> : null}
+      {viewMode === 'Week' ? <PhoneWeekAgenda events={events} rolloutEvents={rolloutEvents} date={date} onClick={onClick} rolloutCapacityOverrides={rolloutCapacityOverrides} emptyMessage={emptyMessage} /> : null}
+      {viewMode === 'Day' ? <PhoneDayAgenda date={date} events={events} onClick={onClick} showStaff emptyMessage={emptyMessage} /> : null}
+    </div>
+  );
+}
+
+
 function CalendarView({ viewMode, setViewMode, events, month, setMonth, selectedDate, setSelectedDate, onClick, onAddEvent, canEdit = true, rolloutCapacityOverrides = {} }) {
   const [calendarFilter, setCalendarFilter] = useState('all');
+  const isPhone = useSyncExternalStore(subscribePhoneCalendar, getPhoneCalendarSnapshot, getServerPhoneCalendarSnapshot);
   const selectedFilter = CALENDAR_FILTER_OPTIONS.find(item => item.value === calendarFilter) || CALENDAR_FILTER_OPTIONS[0];
   const filteredEvents = useMemo(() => (events || []).filter(event => eventMatchesCalendarFilter(event, calendarFilter)), [events, calendarFilter]);
   const isCalendarFiltered = calendarFilter !== 'all';
@@ -8740,14 +8997,12 @@ function CalendarView({ viewMode, setViewMode, events, month, setMonth, selected
     <button type="button" onClick={() => onAddEvent?.()} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-0.5 sm:gap-2 sm:rounded-2xl sm:px-4 sm:text-sm"><Plus size={14} className="sm:hidden" /><Plus size={16} className="hidden sm:block" /> <span className="sm:inline">Add</span><span className="hidden sm:inline"> Event</span></button>
   ) : null;
 
+  if (isPhone) return (
+    <PhoneCalendarView viewMode={viewMode} setViewMode={setViewMode} events={filteredEvents} rolloutEvents={events} month={month} setMonth={setMonth} selectedDate={selectedDate} setSelectedDate={setSelectedDate} onClick={onClick} onAddEvent={canEdit ? onAddEvent : null} rolloutCapacityOverrides={rolloutCapacityOverrides} calendarFilter={calendarFilter} setCalendarFilter={setCalendarFilter} selectedFilter={selectedFilter} emptyMessage={filteredEmptyMessage} />
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 sm:hidden">
-        {viewSwitcher}
-        {addButton}
-      </div>
-      <div className="px-1.5 sm:hidden"><CalendarNavigator viewMode={viewMode} month={month} setMonth={setMonth} selectedDate={selectedDate} setSelectedDate={setSelectedDate} /></div>
-
       <div className="hidden grid-cols-[1fr_auto_1fr] items-center gap-4 sm:grid">
         <div className="justify-self-start">{addButton}</div>
         <CalendarNavigator compact viewMode={viewMode} month={month} setMonth={setMonth} selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
@@ -11637,7 +11892,7 @@ function SchedulerWorkspace({ approvedRole }) {
           </div>
         </div>
       ) : null}
-      <div className={`${['Schedule Live!', 'The Board'].includes(activeTab) ? 'mx-auto w-full max-w-[1800px]' : 'mx-auto max-w-7xl'} space-y-3 sm:space-y-6 ${['Calendar View','Mobile View'].includes(activeTab) ? 'px-0 sm:px-6' : ['Schedule Live!', 'The Board'].includes(activeTab) ? 'px-1 sm:px-6' : 'px-2 sm:px-6'} ${activeTab === 'Overview' ? 'pb-36' : 'pb-28'} pt-3 sm:pb-6 sm:pt-6`}>
+      <div className={`scheduler-mobile-content ${activeTab === 'Overview' ? 'scheduler-mobile-content-overview' : ''} ${['Schedule Live!', 'The Board'].includes(activeTab) ? 'mx-auto w-full max-w-[1800px]' : 'mx-auto max-w-7xl'} space-y-3 sm:space-y-6 ${['Calendar View','Mobile View'].includes(activeTab) ? 'px-0 sm:px-6' : ['Schedule Live!', 'The Board'].includes(activeTab) ? 'px-1 sm:px-6' : 'px-2 sm:px-6'} ${activeTab === 'Overview' ? 'pb-36' : 'pb-28'} ${activeTab === 'Calendar View' ? 'pt-2' : 'pt-3'} sm:pb-6 sm:pt-6`}>
         <LoginRequiredNotice />
         <GlobalSearchResults
           query={query}
@@ -11652,7 +11907,7 @@ function SchedulerWorkspace({ approvedRole }) {
           }}
         />
         {activeTab === 'Overview' && !query.trim() ? <OperationalSummary events={allEvents} onClickEvent={setSelected} rolloutCapacityOverrides={rolloutCapacityOverrides} /> : null}
-        <section className={activeTab === 'Schedule Live!' ? 'rounded-none border-0 bg-transparent p-0 shadow-none' : `rounded-[2rem] border border-zinc-200/80 bg-white/35 ${['Calendar View','Mobile View'].includes(activeTab) ? 'p-0 sm:p-4' : 'p-2 sm:p-4'} shadow-soft`}>
+        <section className={activeTab === 'Schedule Live!' ? 'rounded-none border-0 bg-transparent p-0 shadow-none' : `rounded-[2rem] border border-zinc-200/80 bg-white/35 ${['Calendar View','Mobile View'].includes(activeTab) ? 'p-0 sm:p-4' : 'p-2 sm:p-4'} shadow-soft ${activeTab === 'Calendar View' ? 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none' : ''}`}>
           {activeTab === 'Overview' && !query.trim() && <>
             {canEditScheduler ? (
               <div className="mb-4 rounded-[1.75rem] border border-red-200 bg-gradient-to-r from-red-100 via-white to-white p-4 shadow-soft">
@@ -11721,7 +11976,7 @@ function SchedulerWorkspace({ approvedRole }) {
           <div className="rounded-3xl border border-zinc-200 bg-white/60 p-4"><h3 className="font-semibold">Rule</h3><p className="mt-2 text-sm text-zinc-600">Humans make scheduling decisions. This app supports reference, visibility, and notes — not automation.</p></div>
         </section>
       </div>
-      <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} canAdmin={isAdminUser} />
+      <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} visibleTabs={visibleTabs} />
       {canEditScheduler && addingEvent && <AddEventModal photographers={photographers} assistants={assistants} events={allEvents} schools={schools} onClose={() => setAddingEvent(false)} onSave={handleScheduleEvent} defaultDate={addingEventDefaultDate} sourceLabel={activeTab} authEmail={authEmail} canEditNotes={isAdminUser} />}
       {canEditScheduler && quickAssignment && <QuickAssignmentModal event={quickAssignment.event} mode={quickAssignment.mode} photographers={photographers} assistants={assistants} onClose={() => setQuickAssignment(null)} onSave={handleQuickAssignmentSave} />}
       <Drawer event={selectedEventForDisplay} onClose={() => setSelected(null)} onEditEvent={(event) => { if (!canEditScheduler) return; setEditingEvent(event); setSelected(null); }} onDuplicateEvent={openDuplicateEvent} onRemoveEvent={handleRemoveEvent} onSavePictureDayNotes={async (event, patch = {}) => { const saved = await handleScheduleEvent({ ...event, ...patch }, event, { preserveSavedTimes: true }); if (saved) setSelected(saved); return saved; }} authEmail={authEmail} canRemove={isAdminUser} canEdit={canEditScheduler} canEditNotes={isAdminUser} onViewSchool={openLinkedSchoolFromEvent} />

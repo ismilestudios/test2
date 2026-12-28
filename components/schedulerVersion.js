@@ -1,2 +1,2 @@
-export const SCHEDULER_VERSION = '2.20';
-export const SCHEDULER_LAST_UPDATED = 'December 17, 2026';
+export const SCHEDULER_VERSION = '2.21';
+export const SCHEDULER_LAST_UPDATED = 'December 28, 2026';

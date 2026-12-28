@@ -41,3 +41,28 @@ body {
     background: #71717a;
   }
 }
+
+/* Phone-only chrome; preserve the desktop layout and the Board's columns. */
+@media (max-width: 639.98px) {
+  .scheduler-mobile-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .scheduler-mobile-more {
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 80px - env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+  }
+
+  .scheduler-mobile-content {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .scheduler-mobile-content-overview {
+    padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  header input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+}
