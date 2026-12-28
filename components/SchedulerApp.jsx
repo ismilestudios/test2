@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CalendarDays, Search, Users, ClipboardList, Clock, X, History, UserRoundCheck, CloudRain, Pencil, ChevronLeft, ChevronRight, Plus, Trash2, Image as ImageIcon, BarChart3, Wand2, AlertTriangle, Copy, School, GripVertical, Maximize2, Tag } from 'lucide-react';
-import { EVENTS, STATUSES, TYPE_COLORS, PHOTOGRAPHERS, ASSISTANTS, ADMINS, SCHOOLS } from '../lib/scheduleData';
+import { EVENTS, STATUSES, TYPE_COLORS, PHOTOGRAPHERS, ASSISTANTS, SCHOOLS, loadApprovedReferenceData } from '../lib/scheduleData';
 import AuthStatus from './AuthStatus';
 import { createClient, hasSupabaseEnv } from '../lib/supabase/client';
 import { SCHEDULER_VERSION, SCHEDULER_LAST_UPDATED } from '../lib/schedulerVersion';
@@ -39,10 +39,6 @@ function normalizePermissionRole(role) {
   return 'photographer';
 }
 
-function fallbackPermissionRole(email) {
-  const displayName = displayNameFromEmail(email || '');
-  return ADMINS.includes(displayName) ? 'admin' : 'photographer';
-}
 
 const PHOTOGRAPHER_ALIASES = {
   steph: 'Stephanie',
@@ -1702,9 +1698,15 @@ function resolveSchoolListMatch(schoolName = '', schools = []) {
   return best.school;
 }
 
-const SCHOOL_IRM_LOOKUP = new Map(
-  SCHOOLS.map((school) => [normalizeSchoolLookupKey(school.name), school.irm]).filter(([, irm]) => irm !== undefined && irm !== null && irm !== '')
-);
+let legacySchoolIrmSource = null;
+let legacySchoolIrmLookup = new Map();
+function getLegacySchoolIrmLookup() {
+  if (legacySchoolIrmSource !== SCHOOLS) {
+    legacySchoolIrmSource = SCHOOLS;
+    legacySchoolIrmLookup = new Map(SCHOOLS.map(school => [normalizeSchoolLookupKey(school.name), school.irm]).filter(([, irm]) => irm !== undefined && irm !== null && irm !== ''));
+  }
+  return legacySchoolIrmLookup;
+}
 
 
 function resolveCurrentSchoolForEvent(event = {}, schools = []) {
@@ -1736,6 +1738,7 @@ function scrollSchedulerPageToTop() {
 }
 
 function getSchoolListIrmForEvent(event) {
+  const SCHOOL_IRM_LOOKUP = getLegacySchoolIrmLookup();
   const candidates = [event?.canonicalSchool, event?.title].filter(Boolean);
 
   for (const candidate of candidates) {
@@ -5614,21 +5617,10 @@ function SchoolImagesSection({ school, canEdit = false, compact = false }) {
     }
 
     const rows = data || [];
-    const paths = rows.map(row => row.storage_path).filter(Boolean);
-    let signedUrls = [];
-    if (paths.length) {
-      const signed = await supabase.storage.from(SCHOOL_IMAGE_BUCKET).createSignedUrls(paths, 60 * 60 * 6);
-      if (signed.error) {
-        console.warn('Could not sign School List image URLs', signed.error);
-        setMessage('Image metadata loaded, but the private image files could not be opened. Check the Storage policies from v2.15.');
-      } else {
-        signedUrls = signed.data || [];
-      }
-    }
-    setImages(rows.map((row, index) => ({
+    setImages(rows.map(row => ({
       ...row,
       image_type: normalizeSchoolImageCategory(row.image_type),
-      signedUrl: signedUrls[index]?.signedUrl || signedUrls[index]?.signedURL || ''
+      signedUrl: row.storage_path ? `/api/scheduler-reference-image?id=${encodeURIComponent(row.id)}` : ''
     })));
     setLoading(false);
   };
@@ -9978,7 +9970,6 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminUsersMessage, setAdminUsersMessage] = useState('Loading users and permissions...');
   const [adminUsersSaving, setAdminUsersSaving] = useState(false);
-  const [newUser, setNewUser] = useState({ name: '', email: '', role: 'photographer' });
   const [staffSaving, setStaffSaving] = useState(false);
   const [staffMessage, setStaffMessage] = useState('');
   const [newStaff, setNewStaff] = useState({ name: '', email: '', phone: '', roles: ['photographer'] });
@@ -10309,11 +10300,11 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
     }
     const { data, error } = await supabase
       .from('app_users')
-      .select('id, name, email, role, active, last_active_at, created_at, updated_at')
+      .select('id, name, email, role, active, approval_status, auth_user_id, last_active_at, created_at, updated_at')
       .order('active', { ascending: false })
       .order('name', { ascending: true });
     if (error) {
-      setAdminUsersMessage(`Users table is not ready yet: ${error.message}. Run Supabase migrations through v2_13a_last_active.sql, then reload.`);
+      setAdminUsersMessage(`Users table is not ready yet: ${error.message}. Run the reviewed v2.20 approval migration, then reload.`);
       return;
     }
     setAdminUsers(data || []);
@@ -10324,50 +10315,21 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
     loadAdminUsers();
   }, []);
 
-  const saveAdminUser = async (event) => {
-    event?.preventDefault?.();
-    const email = newUser.email.trim().toLowerCase();
-    const name = newUser.name.trim() || email;
-    if (!email) {
-      setAdminUsersMessage('Enter an email before adding a user.');
-      return;
-    }
-    const supabase = createClient();
-    if (!hasSupabaseEnv() || !supabase) {
-      setAdminUsersMessage('Supabase is not connected yet.');
-      return;
-    }
-    setAdminUsersSaving(true);
-    const { error } = await supabase
-      .from('app_users')
-      .upsert({ name, email, role: newUser.role, active: true, updated_at: new Date().toISOString() }, { onConflict: 'email' });
-    setAdminUsersSaving(false);
-    if (error) {
-      setAdminUsersMessage(`Could not save user: ${error.message}`);
-      return;
-    }
-    setNewUser({ name: '', email: '', role: 'photographer' });
-    await loadAdminUsers();
-    setAdminUsersMessage(`${name} now has access as ${USER_PERMISSION_ROLE_LABELS[newUser.role] || newUser.role}.`);
-  };
-
   const updateAdminUser = async (id, patch) => {
     const supabase = createClient();
-    if (!hasSupabaseEnv() || !supabase) {
-      setAdminUsersMessage('Supabase is not connected yet.');
-      return;
-    }
+    if (!supabase) return;
     setAdminUsersSaving(true);
-    const { error } = await supabase
-      .from('app_users')
-      .update({ ...patch, updated_at: new Date().toISOString() })
-      .eq('id', id);
-    setAdminUsersSaving(false);
-    if (error) {
+    try {
+      const { error } = await supabase.rpc('scheduler_admin_update_user', {
+        p_id: id, p_role: patch.role || null, p_action: patch.action || null
+      });
+      if (error) throw error;
+      await loadAdminUsers();
+    } catch (error) {
       setAdminUsersMessage(`Could not update user: ${error.message}`);
-      return;
+    } finally {
+      setAdminUsersSaving(false);
     }
-    await loadAdminUsers();
   };
 
   const exportPackage = () => {
@@ -10707,14 +10669,9 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
           <p className="mt-3 text-xs text-zinc-500">Use Assistant for staff who should only view schedules and school information.</p>
         </div>
 
-        <form onSubmit={saveAdminUser} className="mt-4 grid gap-2 md:grid-cols-[1fr_1.2fr_220px_auto]">
-          <input value={newUser.name} onChange={event => setNewUser(prev => ({ ...prev, name: event.target.value }))} placeholder="Name" className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#AEBB9E]" />
-          <input value={newUser.email} onChange={event => setNewUser(prev => ({ ...prev, email: event.target.value }))} placeholder="Email" type="email" className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#AEBB9E]" />
-          <select value={newUser.role} onChange={event => setNewUser(prev => ({ ...prev, role: event.target.value }))} className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm font-semibold outline-none focus:border-[#AEBB9E]">
-            {USER_PERMISSION_ROLES.map(label => <option key={label} value={USER_PERMISSION_ROLE_VALUES[label]}>{label}</option>)}
-          </select>
-          <button type="submit" disabled={adminUsersSaving} className="rounded-2xl bg-zinc-900 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400">Add User</button>
-        </form>
+        <div className="mt-4 rounded-2xl border border-[#AEBB9E] bg-[#DDE8D2]/40 p-4 text-sm text-zinc-700">
+          <strong>{adminUsers.filter(user => user.approval_status === 'pending').length} pending approval(s)</strong> · New employees must create their own account first. Choose their role, then approve the request. Disabled and denied accounts cannot load Scheduler data.
+        </div>
 
         {adminUsersMessage ? <p className="mt-3 rounded-2xl border border-zinc-200 bg-cream/70 p-3 text-sm text-zinc-700">{adminUsersMessage}</p> : null}
 
@@ -10723,7 +10680,7 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
             <div>Name</div><div>Email</div><div>Last Active</div><div>Role</div><div>Status</div>
           </div>
           <div className="divide-y divide-zinc-200 bg-white/80">
-            {adminUsers.map(user => (
+            {[...adminUsers].sort((a, b) => Number(b.approval_status === 'pending') - Number(a.approval_status === 'pending')).map(user => (
               <div key={user.id || user.email} className={`grid gap-3 px-4 py-3 md:grid-cols-[1.1fr_1.3fr_190px_220px_120px] md:items-center ${user.active === false ? 'bg-zinc-50 text-zinc-400' : 'text-zinc-900'}`}>
                 <div>
                   <div className="font-semibold">{user.name || user.email}</div>
@@ -10732,12 +10689,20 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
                 </div>
                 <div className="text-sm text-zinc-600 max-md:hidden">{user.email}</div>
                 <div className="text-xs font-semibold text-zinc-600 max-md:hidden">{user.last_active_at ? formatEventMetaDateTime(user.last_active_at) : <span className="text-zinc-400">Not recorded yet</span>}</div>
-                <select value={normalizePermissionRole(user.role || 'photographer')} disabled={adminUsersSaving} onChange={event => updateAdminUser(user.id, { role: event.target.value })} className="rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#AEBB9E] disabled:opacity-60">
+                <select value={normalizePermissionRole(user.role || 'photographer')} disabled={adminUsersSaving || user.email.toLowerCase() === String(authEmail || '').toLowerCase()} onChange={event => updateAdminUser(user.id, { role: event.target.value })} className="rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#AEBB9E] disabled:opacity-60">
                   {USER_PERMISSION_ROLES.map(label => <option key={label} value={USER_PERMISSION_ROLE_VALUES[label]}>{label}</option>)}
                 </select>
-                <button type="button" disabled={adminUsersSaving} onClick={() => updateAdminUser(user.id, { active: user.active === false })} className={`rounded-2xl border px-3 py-2 text-sm font-bold transition disabled:opacity-60 ${user.active === false ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'}`}>
-                  {user.active === false ? 'Enable' : 'Disable'}
-                </button>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold">{({pending:'Pending approval', approved:'Approved', denied:'Denied', disabled:'Disabled'})[user.approval_status] || 'Unknown'}</span>
+                  {user.email.toLowerCase() === String(authEmail || '').toLowerCase() ? <span className="text-xs text-zinc-500">Your account</span> : user.approval_status === 'approved' ? (
+                    <button type="button" disabled={adminUsersSaving} onClick={() => { if (window.confirm(`Disable access for ${user.email}?`)) updateAdminUser(user.id, { action: 'disable' }); }} className="rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Disable</button>
+                  ) : (
+                    <>
+                      <button type="button" disabled={adminUsersSaving || !user.auth_user_id} onClick={() => { if (window.confirm(`Grant Scheduler access to ${user.email} as ${USER_PERMISSION_ROLE_LABELS[user.role] || user.role}?`)) updateAdminUser(user.id, { action: user.approval_status === 'disabled' ? 'enable' : 'approve' }); }} className="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 text-xs font-bold text-emerald-800 disabled:opacity-50">{user.approval_status === 'disabled' ? 'Enable' : 'Approve'}</button>
+                      {user.approval_status === 'pending' ? <button type="button" disabled={adminUsersSaving} onClick={() => { if (window.confirm(`Deny access for ${user.email}?`)) updateAdminUser(user.id, { action: 'deny' }); }} className="rounded-xl border border-rose-200 bg-white px-2 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Deny</button> : null}
+                    </>
+                  )}
+                </div>
               </div>
             ))}
             {!adminUsers.length ? (
@@ -10763,7 +10728,101 @@ function AdminPage({ events, schools, photographers, assistants, staffMembers = 
   );
 }
 
+// Mount the entire workspace only after a fresh database authorization check.
+// A revoked/changed identity unmounts the workspace, including Schedule Live and cached UI state.
 export default function SchedulerApp() {
+  const [access, setAccess] = useState({ status: 'checking' });
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) { setAccess({ status: 'error' }); return; }
+    let disposed = false;
+    let generation = 0;
+    let identity = null;
+    let referenceIdentity = null;
+    let busy = false;
+    const check = async () => {
+      if (disposed || busy) return;
+      busy = true;
+      const ticket = ++generation;
+      const current = () => !disposed && ticket === generation;
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => {
+        if (!current()) return;
+        ++generation;
+        controller.abort();
+        busy = false;
+        referenceIdentity = null;
+        loadApprovedReferenceData(null);
+        setAccess({ status: 'error' });
+      }, 12000);
+      try {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (!current()) return;
+        if (sessionError) throw sessionError;
+        const user = data.session?.user;
+        if (!user) { identity = null; referenceIdentity = null; loadApprovedReferenceData(null); setAccess({ status: 'login' }); return; }
+        if (identity !== user.id) { identity = user.id; referenceIdentity = null; loadApprovedReferenceData(null); setAccess({ status: 'checking' }); }
+        const { data: result, error } = await supabase.rpc('scheduler_my_access').abortSignal(controller.signal);
+        if (!current()) return;
+        if (error) throw error;
+        if (result?.status !== 'approved' || result?.active !== true || !['admin','photographer','assistant'].includes(result?.role)) {
+          referenceIdentity = null;
+          loadApprovedReferenceData(null);
+          setAccess({ status: ['pending','denied','disabled'].includes(result?.status) ? result.status : 'pending' });
+          return;
+        }
+        if (referenceIdentity !== user.id) {
+          const response = await fetch('/api/scheduler-reference-data', { cache: 'no-store', signal: controller.signal });
+          if (!current()) return;
+          if (!response.ok) throw new Error('Reference authorization failed');
+          const reference = await response.json();
+          if (!current()) return;
+          loadApprovedReferenceData(reference);
+          referenceIdentity = user.id;
+        }
+        setAccess(previous => previous.status === 'approved' && previous.id === user.id && previous.role === result.role ? previous : { status: 'approved', id: user.id, role: result.role });
+      } catch (error) {
+        if (current()) { referenceIdentity = null; loadApprovedReferenceData(null); setAccess({ status: 'error' }); }
+      } finally {
+        window.clearTimeout(timeout);
+        if (ticket === generation) busy = false;
+      }
+    };
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (disposed || event === 'INITIAL_SESSION') return;
+      if (!session || (identity && session.user.id !== identity)) {
+        ++generation;
+        busy = false;
+        identity = null;
+        loadApprovedReferenceData(null);
+        referenceIdentity = null;
+        setAccess({ status: session ? 'checking' : 'login' });
+      }
+      // Do not await another Supabase operation inside an auth callback.
+      window.setTimeout(check, 0);
+    });
+    const timer = window.setInterval(check, 15000);
+    const onFocus = () => { if (document.visibilityState === 'visible') check(); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    check();
+    return () => { disposed = true; ++generation; window.clearInterval(timer); listener?.subscription?.unsubscribe(); window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onFocus); };
+  }, [retry]);
+  if (access.status === 'approved') return <SchedulerWorkspace key={access.id} approvedRole={access.role} />;
+  const messages = {
+    checking: ['Checking access…', 'Verifying your Scheduler account.'],
+    login: ['Sign in required', 'Scheduler is available only to approved employees.'],
+    pending: ['Account Pending Approval', 'A Scheduler administrator must approve your account before you can access Scheduler.'],
+    denied: ['Access Denied', 'Your account has not been approved. Contact a Scheduler administrator.'],
+    disabled: ['Account Disabled', 'Your Scheduler access has been disabled. Contact a Scheduler administrator.'],
+    error: ['Access could not be verified', 'Scheduler is locked until access can be verified. Contact an administrator or retry.']
+  };
+  const [heading, description] = messages[access.status] || messages.error;
+  return <main className="min-h-screen bg-cream px-4 py-16 text-zinc-900"><section className="mx-auto max-w-md space-y-4 rounded-[2rem] border border-zinc-200 bg-white p-7 text-center shadow-sm"><div className="text-xs font-bold uppercase tracking-widest text-[#557D50]">iSmile Scheduler</div><h1 className="text-2xl font-bold">{heading}</h1><p className="text-sm leading-6 text-zinc-600">{description}</p>{access.status === 'login' ? <a className="inline-block rounded-xl bg-zinc-900 px-5 py-3 text-sm font-bold text-white" href="/login">Sign in</a> : <div className="flex flex-wrap justify-center gap-2"><button type="button" className="rounded-xl border px-4 py-2 text-sm font-semibold" onClick={() => { setAccess({ status: 'checking' }); setRetry(value => value + 1); }}>Check access</button><button type="button" className="rounded-xl border px-4 py-2 text-sm font-semibold" onClick={async () => { await createClient()?.auth.signOut(); window.location.href='/login'; }}>Sign out</button></div>}</section></main>;
+}
+
+function SchedulerWorkspace({ approvedRole }) {
   const [activeTab, setActiveTab] = useState('Calendar View');
   const [calendarMode, setCalendarMode] = useState('Month');
   const [overviewMode, setOverviewMode] = useState('Month');
@@ -10791,7 +10850,7 @@ export default function SchedulerApp() {
   const [schoolsMessage, setSchoolsMessage] = useState('Loading schools from Supabase...');
   const [authReady, setAuthReady] = useState(false);
   const [authEmail, setAuthEmail] = useState(null);
-  const [currentUserRole, setCurrentUserRole] = useState('assistant');
+  const currentUserRole = approvedRole;
   const [initialLoading, setInitialLoading] = useState(true);
   const [rolloutCapacityOverrides, setRolloutCapacityOverrides] = useState({});
   const supabaseEventsRef = useRef([]);
@@ -10812,39 +10871,6 @@ export default function SchedulerApp() {
   useEffect(() => {
     setLocalManualEvents(loadLocalManualEvents());
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadCurrentUserRole() {
-      if (!authEmail) {
-        if (!cancelled) setCurrentUserRole('assistant');
-        return;
-      }
-      const fallbackRole = fallbackPermissionRole(authEmail);
-      if (!hasSupabaseEnv()) {
-        if (!cancelled) setCurrentUserRole(fallbackRole);
-        return;
-      }
-      const supabase = createClient();
-      if (!supabase) {
-        if (!cancelled) setCurrentUserRole(fallbackRole);
-        return;
-      }
-      const { data, error } = await supabase
-        .from('app_users')
-        .select('role, active')
-        .eq('email', authEmail.toLowerCase())
-        .maybeSingle();
-      if (cancelled) return;
-      if (error || !data || data.active === false) {
-        setCurrentUserRole(fallbackRole);
-        return;
-      }
-      setCurrentUserRole(normalizePermissionRole(data.role));
-    }
-    loadCurrentUserRole();
-    return () => { cancelled = true; };
-  }, [authEmail]);
 
   useEffect(() => {
     if (!authEmail || !hasSupabaseEnv()) return undefined;
@@ -11139,6 +11165,8 @@ export default function SchedulerApp() {
     }
 
     if (!data?.length) {
+      const { data: allowed } = await supabase.rpc('scheduler_access_allowed');
+      if (allowed !== true) return;
       const seedRows = [
         ...PHOTOGRAPHERS.map(name => ({ name, role: 'photographer', title: null, email: null, phone: null, active: true })),
         ...ASSISTANTS.map(name => ({ name, role: 'assistant', title: null, email: null, phone: null, active: true }))

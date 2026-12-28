@@ -43,7 +43,7 @@ export default function LoginForm() {
     }
 
     if (mode === 'create-account' && !data.session) {
-      setMessage('Account created. Check your email to confirm it, then come back and sign in with your password.');
+      setMessage('Account created. Confirm your email, then sign in. A Scheduler administrator must approve your account before you can access Scheduler.');
       return;
     }
 
@@ -55,7 +55,7 @@ export default function LoginForm() {
       <div className="text-sm font-semibold uppercase tracking-wide text-zinc-500">iSmile Scheduler</div>
       <h1 className="mt-2 text-2xl font-semibold text-zinc-950">{mode === 'create-account' ? 'Create account' : 'Login'}</h1>
       <p className="mt-2 text-sm text-zinc-600">
-        Use your email and password. This avoids the magic-link callback issue while we finish the Supabase setup.
+        Use your email and password. New accounts require approval from a Scheduler administrator.
       </p>
 
       {!configured ? (
