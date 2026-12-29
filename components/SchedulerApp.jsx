@@ -4646,28 +4646,29 @@ const PHONE_CALENDAR_TONES = {
 const PHONE_CALENDAR_FALLBACK_TONE = { mark: 'bg-zinc-300 text-zinc-900', card: 'bg-zinc-50 border-zinc-200', accent: 'bg-zinc-400' };
 const getPhoneCalendarTone = (type) => PHONE_CALENDAR_TONES[type] || PHONE_CALENDAR_FALLBACK_TONE;
 
-// Keep at most three visible markers per day. Prefer spanning events to retain
-// the visual continuity of multi-day shoots/time off. Hidden occurrences remain
-// in the day agenda, and each day shows its own accurate overflow count.
+// Keep every event visible in the phone month grid. Allocate another compact
+// lane whenever a day is crowded; spanning events retain their continuous bar.
 function buildPhoneCalendarWeek(events, cells) {
   const segments = buildMonthWeekSegments(events, cells.map(cell => cell.date), null);
   const ordered = [...segments].sort((a, b) => (b.span > 1 ? 1 : 0) - (a.span > 1 ? 1 : 0) || b.span - a.span);
-  const occupied = Array(3).fill(0);
+  const occupied = [];
   const counts = Array(7).fill(0);
-  const hidden = Array(7).fill(0);
   const visible = [];
   ordered.forEach(segment => {
     const mask = ((1 << segment.span) - 1) << segment.startCol;
     for (let col = segment.startCol; col <= segment.endCol; col++) counts[col]++;
-    const lane = occupied.findIndex(row => (row & mask) === 0);
+    let lane = occupied.findIndex(row => (row & mask) === 0);
     if (lane < 0) {
-      for (let col = segment.startCol; col <= segment.endCol; col++) hidden[col]++;
-      return;
+      lane = occupied.length;
+      occupied.push(0);
     }
     occupied[lane] |= mask;
     visible.push({ ...segment, row: lane });
   });
-  return { cells, visible, counts, hidden };
+  // 20px for the day number/holiday dot, 15px pill with 2px separation,
+  // plus a tiny bottom inset. Quiet weeks retain the same compact height.
+  const rowHeight = Math.max(64, 20 + occupied.length * 17 + 3);
+  return { cells, visible, counts, rowHeight };
 }
 
 function sortPhoneAgendaEvents(events) {
@@ -4745,28 +4746,30 @@ function MobileMonthView({ events, month, onClick, selectedDate, onSelectDate, e
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div key={day}>{day}</div>)}
         </div>
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white/85" aria-label={monthLabel(month)}>
-          {weekLayouts.map(({ cells: weekDays, visible, counts, hidden }, weekIndex) => (
-            <div key={weekDays[0].date} className={`relative grid grid-cols-7 ${weekIndex ? 'border-t border-zinc-200' : ''}`}>
+          {weekLayouts.map(({ cells: weekDays, visible, counts, rowHeight }, weekIndex) => (
+            <div key={weekDays[0].date} className={`relative grid grid-cols-7 ${weekIndex ? 'border-t border-zinc-200' : ''}`} style={{ minHeight: rowHeight }}>
               {weekDays.map((cell, col) => {
                 const date = cell.date;
                 const isSelected = selectedDate === date;
                 const holidays = getHolidayLabels(date);
                 return (
-                  <button key={date} type="button" onClick={() => selectDay(date)} aria-pressed={isSelected} aria-current={date === today ? 'date' : undefined} aria-label={`${formatDate(date)}, ${counts[col]} ${counts[col] === 1 ? 'event' : 'events'}${hidden[col] ? `, ${hidden[col]} additional events` : ''}${holidays.length ? `, ${holidays.join(', ')}` : ''}`} className={`relative h-[64px] min-w-0 border-r border-zinc-100 text-left outline-offset-[-2px] last:border-r-0 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#657D51] ${isSelected ? 'bg-[#DDE8D2]' : cell.inCurrentMonth ? 'bg-white/60' : 'bg-zinc-50/90'}`}>
+                  <button key={date} type="button" onClick={() => selectDay(date)} aria-pressed={isSelected} aria-current={date === today ? 'date' : undefined} aria-label={`${formatDate(date)}, ${counts[col]} ${counts[col] === 1 ? 'event' : 'events'}${holidays.length ? `, ${holidays.join(', ')}` : ''}`} className={`relative h-full min-w-0 border-r border-zinc-100 text-left outline-offset-[-2px] last:border-r-0 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#657D51] ${isSelected ? 'bg-[#DDE8D2]' : cell.inCurrentMonth ? 'bg-white/60' : 'bg-zinc-50/90'}`}>
                     <span className={`absolute left-1.5 top-0.5 text-[12px] font-bold leading-4 ${date === today ? 'rounded px-0.5 text-[#38592e] underline decoration-2 underline-offset-2' : isSelected || cell.inCurrentMonth ? 'text-zinc-900' : 'text-zinc-400'}`}>{Number(date.slice(-2))}</span>
                     {holidays.length ? <span title={holidays.join(', ')} className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-1 ring-white" aria-hidden="true" /> : null}
-                    {hidden[col] > 0 ? <span className="absolute bottom-0.5 right-1 rounded bg-white/75 px-0.5 text-[10px] font-bold leading-3 text-zinc-600" aria-hidden="true">+{hidden[col]}</span> : null}
                   </button>
                 );
               })}
-              <div className="pointer-events-none absolute inset-x-0 top-[20px] grid grid-cols-7 gap-y-0.5" aria-hidden="true">
+              <div className="pointer-events-none absolute inset-x-0 top-[20px] grid auto-rows-[15px] grid-cols-7 gap-y-0.5">
                 {visible.map(({ event, segmentStart, segmentEnd, startCol, span, row, isMultiDay }) => {
                   const startRound = !isMultiDay || segmentStart === event.date ? 'rounded-l-full' : 'rounded-l-sm';
                   const endRound = !isMultiDay || segmentEnd === (event.endDate || event.date) ? 'rounded-r-full' : 'rounded-r-sm';
+                  const label = `${event.localBackupOnly ? '⚠ ' : ''}${event.title || 'Untitled event'}`;
+                  const eventLabel = isMultiDay ? `${label} • ${getEventDateLabel(event)}` : `${label} • ${formatDate(segmentStart)}`;
+                  const tone = event.type === 'Studio Assigned Schools (SAS)' ? 'bg-purple-600 text-white' : getPhoneCalendarTone(event.type).mark;
                   return (
-                    <span key={`${event.id}-${segmentStart}-${segmentEnd}`} className={`mx-[2px] block h-[8px] min-w-0 overflow-hidden truncate px-1 text-[7px] font-semibold leading-[8px] ${startRound} ${endRound} ${getPhoneCalendarTone(event.type).mark}`} style={{ gridColumn: `${startCol + 1} / span ${span}`, gridRow: row + 1 }}>
-                      {isMultiDay && span >= 3 ? event.title : ''}
-                    </span>
+                    <button key={`${event.id}-${segmentStart}-${segmentEnd}`} type="button" onClick={(clickEvent) => { clickEvent.stopPropagation(); onClick(event); }} aria-label={eventLabel} title={eventLabel} className={`pointer-events-auto mx-px block h-[15px] min-w-0 overflow-hidden truncate px-[2px] text-left text-[9px] font-semibold leading-[13px] outline-offset-[-1px] active:opacity-75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zinc-950 ${startRound} ${endRound} ${tone}`} style={{ gridColumn: `${startCol + 1} / span ${span}`, gridRow: row + 1 }}>
+                      {label}
+                    </button>
                   );
                 })}
               </div>
