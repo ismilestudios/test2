@@ -1,0 +1,1255 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>GP Explorer · iSmile Studios · 0.8.2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#16382e;font:15px/1.5 system-ui}main,header>div{width:min(1100px,92%);margin:auto}header{background:#10392e;color:white}header>div,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header>div{padding:18px 0}header b{font-size:21px;letter-spacing:-.7px}small{font-size:12px;letter-spacing:1px;font-weight:650}header small{margin-left:auto;color:#bcf3cc}main{padding:34px 0}section,article{background:white;border:1px solid #dce6df;border-radius:16px;padding:24px;margin:14px 0}#login{max-width:540px;margin:4vh auto}h1,h2,p{margin:0 0 14px}h1{font-size:30px;letter-spacing:-1px}h2{font-size:19px}p,label,article{color:#49655b}label{display:block;font-size:14px;font-weight:600;flex:1}input,select,button{font:inherit;padding:11px 13px;border-radius:9px;border:1px solid #bacdc2;background:white;color:inherit;max-width:100%}input{display:block;width:100%;margin:5px 0 14px}button{background:#435637;color:white;font-weight:650;cursor:pointer;border:none}button:hover{background:#115039}button.alt{background:#e2efe7;color:#16513d}button:disabled{opacity:.55}select{flex:2;min-width:170px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}article{margin:0;padding:17px;font-size:14px}strong{display:block;font-size:26px;color:#153d30;letter-spacing:-.6px}article:first-child{background:#d9f5de}#message:not(:empty),#warn:not(:empty){background:#fff1cc;padding:14px;border-radius:10px;margin:12px 0}#mode{margin-right:auto;color:#086a43}#search{width:175px;margin:0}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #eee}td input{margin:0;max-width:145px}footer{font-size:13px;color:#557064;margin:20px 0}@media(max-width:600px){.grid{grid-template-columns:1fr 1fr}section,article{padding:13px}strong{font-size:21px}.row label{min-width:125px}header small{margin:0}td,th{padding:4px}}
+main,header>div{width:min(1240px,94%)}nav{display:flex;gap:5px;margin:18px 0;border-bottom:1px solid #cbdad1}nav button,th button{background:transparent;color:#476059;border-radius:0}nav button.active{border-bottom:3px solid #08734c;color:#08734c}nav button:hover,th button:hover{background:#dfede6}th button{padding:3px;font-size:13px}td,th{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}td:first-child button{max-width:265px;text-overflow:ellipsis;overflow:hidden}td:first-child{position:sticky;left:0;background:white}#formfields{display:grid;gap:0 18px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}#formfields select{width:100%;min-width:0;margin:5px 0 14px}.scroll{overflow:auto}#batch{width:100%;margin:12px 0}#settings input{min-width:92px;max-width:160px;margin:0 0 0 auto}#settings label input{margin:5px 0 14px}#settings .row{margin:15px 0}#settings label{min-width:150px}#summary,#result{margin:16px 0}.badge{border-radius:22px;padding:5px 12px;font-weight:700}.bar{height:7px;border-radius:5px;background:#dfede6;margin:5px 0 14px}.bar div{height:100%;border-radius:5px;background:#159060}summary{cursor:pointer;color:#08734c;font-weight:bold}details{margin-top:16px}#note,#issues{white-space:pre-line;color:#884e06}h1{letter-spacing:-1px}#filter{width:240px;margin:0}#mode{overflow-wrap:anywhere}footer{margin:12px 0}#jobname{overflow-wrap:anywhere}#results{scroll-margin:15px}#match input{margin:0}#message:not(:empty){position:sticky;top:0;z-index:2}
+nav{flex-wrap:wrap}
+#reportPane{max-height:58vh;border:1px solid #dce6df;border-radius:9px}
+#reportPane table{border-collapse:separate;border-spacing:0;font-size:13px}
+#reportPane td{background:white}
+#reportPane tr:nth-child(even) td{background:#f4f8f5}
+#reportPane tr:hover td{background:#e6f3ed}
+#reportPane td:first-child,#reportPane th:first-child{position:sticky;left:0;text-align:left;max-width:min(245px,44vw);white-space:normal;overflow-wrap:anywhere}
+#reportPane td button{background:none;color:#096047;text-align:left;padding:0;font-size:13px;overflow-wrap:anywhere}
+#reportPane th,#reportPane tfoot td{position:sticky;top:0;background:#dceee4;font-weight:700;z-index:2}
+#reportPane tfoot td{bottom:0;top:auto}
+#reportPane th:first-child,#reportPane tfoot td:first-child{z-index:3}
+.money{color:#006347;font-weight:650}
+#syncErrors{color:#982e15}
+#progressBox{position:sticky;top:0;z-index:8;background:#fff;padding:10px;border-bottom:2px solid #087347}
+#jobProgress{width:100%;accent-color:#087347}
+#reportPane .refreshOne{margin-left:7px;font-size:12px;text-decoration:underline}
+#cacheInfo{font-weight:600;color:#705116}
+#seasonList button,#pairPane td button{font-size:13px;padding:6px 9px;margin:2px}
+#seasonList td:first-child,#pairPane td:nth-child(-n+2){text-align:left}
+#pairEdit{margin:14px 0}
+#pairEdit select{max-width:min(360px,75vw)}
+#pairPane{max-height:64vh;font-size:13px}
+#pairPane th{position:sticky;top:0;z-index:2;background:#e3f1ea}
+#pairPane th button{white-space:normal;min-width:92px}
+#pairPane td:first-child,#pairPane th:first-child{position:sticky;left:0;background:#eff7f1;z-index:1;font-weight:600}
+#pairPane th:first-child{z-index:3}
+#pairPane td:nth-child(-n+2){white-space:normal;min-width:150px;max-width:220px;overflow-wrap:anywhere}
+#pairPane tr:hover td{background:#f1f8f4}
+.gain{color:#006440;font-weight:700}.loss{color:#b32420;font-weight:700}
+.reviewButton{background:#fff0da;color:#8a4400}
+#ovCards{grid-template-columns:repeat(auto-fit,minmax(198px,1fr))}
+.ovColumns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px}
+.ovLine{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e2ebe5}
+.ovLine b{white-space:nowrap}.ovTrack{background:#e5efe9;border-radius:6px;overflow:hidden}.ovTrack div{height:9px;background:#047655}
+#muPanel select{max-width:min(370px,75vw)}#muPanel{margin:18px 0}#muRows td{text-align:left}
+.needNote{font-size:12px;white-space:normal;min-width:155px;max-width:220px;color:#805115;text-align:left}
+#quickForm{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+#quickForm input,#quickForm select{width:100%}
+#ranking td:first-child button{display:block;margin:4px 0}
+
+body{background:#f3f5f2;color:#18181b;font:14px/1.5 system-ui}
+header{background:#f8faf7;color:#18181b;border-bottom:1px solid #e4e4e7}
+header small,#cacheInfo{color:#435637}
+main,header>div{width:min(1480px,96%)}main{padding:12px 0}
+section,article{border:1px solid #e4e4e7;border-radius:24px;box-shadow:0 14px 40px rgba(39,39,42,.08)}
+button,nav button,input,select{border-radius:14px;min-width:0;max-width:100%;font-family:inherit}
+button{background:#435637}button.alt,nav button{background:white;color:#3f3f46;border:1px solid #d4d4d8}
+nav button.active,button:hover,nav button:hover{background:#18181b;color:white}
+nav{background:#DDE8D2;border-radius:20px;padding:8px;display:flex;gap:6px;flex-wrap:wrap}
+label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
+#cacheInfo:not(:empty){padding:8px 12px;background:#DDE8D2;border-radius:14px}
+#workspace>.row{margin:12px 0;gap:8px}#mode{margin-right:auto}
+@media(max-width:650px){section,article{padding:12px}nav button{flex:auto;font-size:12px}header small{display:none}h1{font-size:23px}.row>label{flex-basis:100%}}
+</style>
+<header><div><b>Business Intelligence</b><small>GOTPHOTO · ADMIN</small></div></header><main><div id=message role=status></div>
+<div id=login hidden></div><div id=cacheInfo role=status></div>
+<div hidden id=progressBox><div class=row><strong id=jobStatus role=status></strong><button id=stopJobs>Stop</button></div><progress id=jobProgress aria-label="Jobs processed"></progress></div>
+<div hidden id=workspace><div class=row><b id=mode></b><button class=alt id=exit>Reload saved</button><button id=discover>Sync job list</button></div>
+<nav><button data-tab="explore">Job Explorer</button><button id=ovNav data-tab="overview">Season Overview</button><button id=analysisNav data-tab="analysis">School Analysis</button><button data-tab="historyView" id="historyNav">Saved Seasons &amp; Comparisons</button><button data-tab="dash">IRM Dashboard</button><button data-tab="settings">IRM Settings</button><button data-tab="rollouts">Rollouts</button></nav>
+<section id=rollouts hidden><h2>Photographer rollouts</h2>
+<p>Exact Fall and Spring picture-day matches use Scheduler assignments through today. Check the dates and link any Makeup Days, senior sessions or other visits below. Each event belongs to one job. Rain dates and holds are excluded. For exceptions, use the IRM Dashboard override.</p>
+<div class=row><label>Show jobs<select id=matchState><option value="">All jobs</option><option>Matched</option><option>Ambiguous</option><option>Unmatched</option><option>No count</option><option>Manual override</option></select></label><label>Find a job<input id=jobQuery type=search></label><label>GotPhoto job<select id=visitJob></select></label></div>
+<label>Scheduler school<select id=schoolLink></select></label><p id=linkStatus></p>
+<label>Find additional Scheduler events<input id=visitQuery type=search placeholder="School, event type or date"></label><div id=visits></div></section>
+<section id="analysis" hidden>
+<h2>School Analysis</h2>
+<p>One row per GotPhoto job. Filter the job list, then refresh the matching reports. Select a school to review its report in Job Explorer.</p>
+<div class=row>
+<label>Season<select id=term></select></label>
+<label>School, job or ID<input type=search id=findJob placeholder="Search jobs"></label>
+<label>Show<select id=scopeJobs><option>All matching jobs</option><option>Loaded only</option></select></label>
+<button id=syncJobs></button><button id=missingJobs class=alt>Refresh missing</button><button id=resumeJobs hidden></button><button class=alt id=exportJobs>Export loaded CSV</button><button id=pdfJobs>Export PDF</button><button class=alt id=saveAnalysis>Save session</button></div>
+<details id=extraPanel hidden><summary>Add a GP job to this season</summary>
+<p>Search across all seasons. Adding a job leaves its GotPhoto name unchanged. These additions save automatically in Scheduler.</p>
+<div class=row><input id=extraSearch type=search placeholder="Search all GP jobs" aria-label="Search all GP jobs"><select id=extraJob aria-label="Job to add"></select><button id=extraAdd>Add to season</button></div><div id=extraList></div></details>
+<details><summary id=jobStats></summary><p>Season matching checks the job title first, then the internal name. Choose Unclassified to inspect unmatched jobs.</p><div id=examples></div></details><p id=loadInfo role=status></p><div id=syncErrors role=alert></div>
+<div class=scroll id=reportPane><table aria-label="School analysis"><thead id=schoolHead></thead><tbody id=schoolBody></tbody><tfoot id=schoolFoot></tfoot></table></div>
+<footer>Accesses are active codes. Logins count codes opened at least once. Orders and sales include paid orders only. Purchasing = orders ÷ accesses. Accessing = logins ÷ accesses. Gap = accessing minus purchasing. These are activity ratios, not unique parent counts. A dash indicates missing data or an undefined ratio. Totals cover loaded matches only and require complete values for each column. IRM 2.0 uses the existing dashboard settings and cost entries. All other figures use GP reports without manual overrides.</footer>
+</section>
+<div id=explore>
+<section id=picker><div class=row><input id=search type=search placeholder="Job name or ID" aria-label="Find job"><select id=jobs aria-label="Job"></select><button id=load>Load report</button></div>
+<details><summary>Load multiple jobs</summary><footer>Search above, then use Command-click or Shift-click to select jobs. Each job is scored separately. Choose one job per school and season. Loading again refreshes the API data and retains manual entries.</footer>
+<select id=batch multiple size=7 aria-label="Multiple jobs"></select><button id=bulk>Load selected jobs</button></details></section>
+<div hidden id=results><small id=stamp></small><h1 id=jobname></h1><p id=warn></p><div class=grid id=metrics></div>
+<section><h2>School details & costs</h2><p>Use GotPhoto Statistics for any missing figures. Enter 0 for confirmed zero costs. Blank optional overrides use the displayed source value.</p>
+<form id=edit><div id=formfields></div><footer id=sources></footer><button>Update dashboard</button></form>
+<div class=grid id=result></div><p id=note></p><div id=breakdown></div></section>
+<section><h2>Compare with GotPhoto</h2><p>Enter matching totals to check the difference. These checks clear when you change reports.</p><div class=scroll><table><thead><tr><th>Measure</th><th>Explorer</th><th>GotPhoto</th><th>Difference</th></tr></thead><tbody id=match></tbody></table></div></section></div></div>
+<div id=overview hidden>
+<section><div class=row><h2>Season Overview</h2><label>Season<select id=ovTerm></select></label><button class=alt id=ovHistory>Saved Seasons &amp; Comparisons</button></div>
+<p id=ovStatus></p><div class=grid id=ovCards></div>
+<footer>Roster subjects may include students who were absent. Purchasing and accessing use paid orders and opened codes per active code. Combined jobs contribute to revenue and average sale only. Each metric shows its own coverage.</footer></section>
+<section><h2>Revenue by job size</h2><div id=bands></div><details><summary>View jobs under $3,000</summary><div id=smallJobs></div></details></section>
+<div class=ovColumns><section><h2>Highest sales</h2><div id=leaders></div></section>
+<section><h2>Largest sales declines</h2><p id=declineNote></p><div id=declines></div></section></div>
+</div>
+<div id="historyView" hidden>
+<section>
+<h2>Saved Seasons</h2>
+<p>Reports in Scheduler · Viewing and comparing use stored figures. Load missing requests only unsaved jobs. Refresh requests the entire season.</p>
+<div class="scroll"><table><thead><tr><th>Season</th><th>Reports saved</th><th>Oldest report</th><th>Newest report</th><th>Actions</th></tr></thead><tbody id="seasonList"></tbody></table></div>
+<p role=status id="seasonMsg"></p>
+</section>
+<section>
+<h2>Compare Seasons</h2>
+<details id=muPanel><summary id=muCount></summary>
+<p>Fall 2025 only. Unique names, school abbreviations and confirmed aliases match automatically. Manual choices take priority. Use Edit to change a link, or choose any makeup job below. Combined sales and orders require every linked report. Participation and sales per code stay blank for combined jobs because students may overlap. School Analysis keeps the original GP rows.</p>
+<div class=row><label>Makeup job<select id=muChild></select></label><label>Regular job<select id=muParent></select></label><button id=muApply>Apply</button></div><p id=muMessage role=status></p>
+<label>Show<select id=muOnly><option>All makeup jobs</option><option>Needs review only</option></select></label><div class=scroll style="max-height:340px"><table><thead><tr><th>Makeup job</th><th>Sales</th><th>Regular job</th><th>Action</th></tr></thead><tbody id=muRows></tbody></table></div></details>
+<div class=row><label>Primary season<select id=primaryTerm></select></label><label>Compare against<select id=priorTerm></select></label><label>Search either season<input type=search id=pairQuery placeholder="School or job"></label>
+<label>Show<select id=pairFilter><option>All jobs</option><option>Needs matching</option><option>Matched</option><option>Missing reports</option></select></label>
+<button id=pairPDF>Export PDF</button><button id=pairCSV class=alt>Export CSV</button></div>
+<p id=pairStatus role=status></p>
+<div id=pairSummary class=grid></div>
+<details id=pairEdit><summary>Review or change a match</summary>
+<p>Choose a job in each season to link them. A manual match replaces any previous pairing for either job. You can also leave a job unmatched.</p>
+<div class=row><label>Primary job<select id=leftJob></select></label><label>Comparison job<select id=rightJob></select></label>
+<button id=linkJobs>Save match</button><button id=unlinkJobs class=alt>Leave unmatched</button><button id=resetPairs class=alt>Reset this season pair</button></div><p id=pairNote role=status></p></details>
+<div class=scroll id=pairPane><table><thead id=pairHead></thead><tbody id=pairBody></tbody></table></div>
+<footer>Sales change is primary minus comparison. Growth is unavailable when comparison sales are zero. Summary totals use only visible matched jobs with sales in both seasons. Purchasing and accessing use paid orders and opened codes per active access code. A single-season listing may reflect a renamed job. It does not confirm a new or lost school.</footer>
+</section></div>
+<div hidden id=dash><h1>School performance</h1><div class=row><select id=irmTerm aria-label="IRM season"></select><select id=irmState aria-label="Score status"><option>All scores</option><option>Needs inputs</option><option>Scored</option></select><input id=filter placeholder="Filter jobs, year or district" aria-label="Filter dashboard"><button id=export>Export CSV</button><button class=alt id=save>Save session</button></div>
+<div class=grid id=summary></div>
+<form id=quickEdit hidden><section><h2 id=quickName></h2>
+<p>Enter positive costs once. Use 0 for confirmed zero amounts. Get paid codes from GP Statistics. Blank overrides use available GP values. Click Save inputs to keep partial entries.</p>
+<div class=grid id=quickForm></div><p id=quickHint></p><button>Save inputs</button> <button class=alt type=button id=quickCancel>Cancel</button></section></form><section><h2>IRM 2.0 · Provisional rankings</h2><p>Click a column to sort or a job name to review its score. Use Edit inputs for costs and rollout counts. Scores use IRM Settings on a 0–4 scale. Each row scores one GP job. Makeup jobs stay separate here.</p><div class=scroll><table id=ranking></table></div><p id=issues></p></section>
+<footer>One row per job. Compare equivalent seasons and selling periods. CSV includes visible rows. Session files contain all loaded summaries and settings, excluding credentials. Keep these files private.</footer></div>
+<div hidden id=settings><h1>IRM Settings</h1><section><form id=config><h2>Score weights & benchmarks</h2><p>Each measure earns its share of 4.0 in proportion to its benchmark, capped at full credit. Weights must total 100%. These starting values are experimental.</p>
+<div class=scroll><table><thead><tr><th>Measure</th><th>Weight %</th><th>Full credit</th></tr></thead><tbody id=weights></tbody></table></div>
+<h2 style="margin-top:24px">Standard costs</h2><p>The default estimate is $250 per photographer rollout. Exclude expenses already covered by this rate from separate cost entries.</p><div id=costs class=row></div><button>Apply settings</button> <button type=button class=alt id=reset>Restore defaults</button> <span id=feedback role=status></span></form></section>
+<section><div class=row><h2>IRM 2.0 · Calibration preview</h2><select id=trialMode aria-label="Preview data"><option>Fall 2026 benchmark examples</option><option>My loaded reports</option></select></div>
+<p>Edit weights, targets or costs above to preview their impact. Apply settings saves the changes. The three examples use estimated service quantities. Loaded reports are scored per GP job.</p>
+<b id=trialNote role=status></b>
+<div class=scroll style="max-height:420px"><table><thead><tr><th>Job</th><th>Current GPA</th><th>Preview GPA</th><th>Change</th><th>Contribution</th><th>Per rollout</th><th>Break-even cost / rollout</th><th>Review</th></tr></thead><tbody id=trialRows></tbody></table></div>
+<footer>Break-even cost is the maximum average cost per rollout before the entered costs consume all sales. Exclude costs already entered elsewhere. Contribution excludes any unentered overhead. A positive GPA can still accompany a loss.</footer></section>
+<section><h2>Import session</h2><p>Import a GPBI JSON backup to replace shared reports and settings. Export a backup before replacing existing data.</p><input type=file accept=".json" id=restore aria-label="Restore session"></section></div>
+<footer>Shared reports autosave in Scheduler. Save session creates a portable backup.</footer></div></main>
+<script>
+const $=id=>document.getElementById(id)
+const cash=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),show=(v,f=String)=>v==null?'—':f(v),rate=n=>(100*n).toFixed(1)+'%',div=(a,b)=>a==null||!b?null:a/b
+let jobs=[],sample=false,d
+async function run(fn){
+ $('message').textContent='Loading…'
+ document.querySelectorAll('button,select,input').forEach(e=>e.disabled=true)
+ try{await fn();$('message').textContent=''}catch(e){$('message').textContent=e.message}
+ finally{document.querySelectorAll('button,select,input').forEach(e=>e.disabled=false)}
+}
+let revision=null, catalog=[], assignments={}, visits=[], rollup=new Map(), importFlag=false
+async function api(op,data={}){
+ const res=await fetch('/api/gpbi',{method:'POST',headers:{'X-GPBI':'1','Content-Type':'application/json'},body:JSON.stringify({op,revision,...data})})
+ const x=await res.json()
+ if(!res.ok||x.error)throw Error(x.error||'Request failed. Check Scheduler sign-in.')
+ if(op==='login'||op==='save')revision=x.revision
+ return x
+}
+function combine(list,reports){
+ const out=new Map()
+ for(const j of [...reports,...list]){
+  if(!/^\d+$/.test(j.id)||typeof j.name!=='string'||(j.labels&&!j.labels.every(v=>typeof v==='string')))throw Error('Invalid catalog')
+  out.set(String(j.id),{id:String(j.id),name:j.name,labels:j.labels||[]})
+ }
+ return [...out.values()]
+}
+function openSaved(s){
+ const previous=jobs
+ try{
+  const next=combine(s.catalog||[],s.rows)
+  if(!Array.isArray(s.pending)||!Array.isArray(s.extras)||!s.makeupRules||Object.entries(s.makeupRules).some(([k,v])=>!/^\d+$/.test(k)||typeof v!=='string'||!/^\d*$/.test(v)||v===k))throw Error()
+  const links=s.assignments||{}
+  if(typeof links!=='object'||Array.isArray(links)||Object.values(links).some(v=>typeof v!=='string'||!/^\d*$/.test(v)))throw Error()
+  if(s.schoolLinks&&Object.entries(s.schoolLinks).some(([k,v])=>!/^\d+$/.test(k)||typeof v!=='string'))throw Error()
+  readRules(s.pairRules)
+  jobs=next;restoreData(s);catalog=next;assignments=links;schoolLinks=s.schoolLinks||{}
+ }catch{jobs=previous;throw Error('Invalid GPBI session. Check the version and file.')}
+ recompute();start();filter();resumeLabel();$('term').value=s.term||'';tab('analysis')
+}
+async function boot(){
+ const result=await api('login')
+ if(result.cache)openSaved(result.cache)
+ else {start();tab('settings')}
+ session='online'
+ $('cacheInfo').textContent=rows.length?rows.length+' saved reports · Shared with approved Admins':'Import your saved session below or sync the GotPhoto job list.'
+}
+$('discover').onclick=()=>run(async()=>{
+ const list=await api('jobs')
+ catalog=jobs=combine([...catalog,...list],rows)
+ recompute();start();await saveLocal()
+})
+$('exit').onclick=()=>{if(!dirty&&!loading)location.reload();else $('message').textContent='Wait for saving to finish or export a backup.'}
+function cards(target,items){
+ $(target).replaceChildren(...items.map(([name,v,f])=>{const a=document.createElement('article'),b=document.createElement('strong');a.textContent=name;b.textContent=show(v,f);a.append(b);return a}))
+}
+const measures=['Contribution / rollout ($)','Total contribution ($)','Paid codes (%)','Revenue / code ($)','Codes opened (%)','Average sale ($)']
+const defaults=()=>({weights:[40,25,15,10,7.5,2.5],caps:[4500,14000,82,45,92,69],commission:10,strips:.5,ids:.5,rollcost:250})
+let cfg=defaults(),rows=[],current,visible=[],sort=1,ascending=false
+const benchmarks=[
+ ['Jefferson Elementary',30709.24,439,660,613,553,1689.02,1022.32,2952.67,614.25,31.29,4,660,'Yes','Elementary'],
+ ['AWB',13349.13,190,381,323,231,734.26,444.10,1324.94,241.50,0,3,387,'Yes','Elementary'],
+ ['Green Tech',952.24,18,246,76,19,52.38,33,77.14,42,0,3,246,'No','High']
+].map(([name,sales,paid,active,opened,bought,processing,payment,production,shipping,outgoing,rolls,qty,commission,type],i)=>({
+ name:name+' · Fall 2026',id:String(i+1),sales,paid,active,opened,processing,payment,fees:-(processing+payment),warnings:[],date:'GotPhoto snapshots · Dec 29, 2026',
+ ...(i===1?{codes:426,students:387,buyers:181,logins:1133}:{}),
+ edit:{type,commission,rolls,qty,production,shipping,outgoing,bought,season:'Fall 2026'}}))
+const pennies=n=>Math.round((n+1e-9)*100)/100
+function calc(x,model=cfg){
+ const e={...x.edit,rolls:effective(x)}, count=e.count??x.active, opened=e.open??x.opened, qty=e.qty??x.students??count
+ const unit=e.type==='Elementary'?model.strips:['High','Middle'].includes(e.type)?model.ids:e.type==='None'?0:null
+ const service=unit===0?0:unit!=null&&qty!=null?pennies(unit*qty):null
+ const comm=e.commission==='No'?0:e.commission==='Yes'&&x.sales!=null?pennies(x.sales*model.commission/100):null
+ const fees=e.fee??(x.fees==null?null:pennies(Math.abs(x.fees)))
+ const needs={sales:x.sales,fees,production:e.production,shipping:e.shipping,'outgoing payments':e.outgoing,commission:comm,'service type or quantity':service,rollouts:e.rolls,'active codes':count||null,'opened codes':opened,'paid codes':e.bought}
+ let missing=Object.keys(needs).filter(k=>needs[k]==null)
+ if(e.bought>count||opened>count)if(count!=null)missing.push('correct counts exceeding active codes')
+ const costs=[fees,e.production,e.shipping,e.outgoing,comm,service,e.extra??0]
+ const total=x.sales==null||costs.some(v=>v==null)||(!e.rolls&&model.rollcost)?null:pennies(x.sales-costs.reduce((a,b)=>a+b,0)-model.rollcost*(e.rolls||0))
+ const values=[div(total,e.rolls),total,count&&e.bought!=null&&e.bought<=count?100*e.bought/count:null,div(x.sales,count),count&&opened!=null&&opened<=count?100*opened/count:null,x.paid===0&&x.sales===0?0:div(x.sales,x.paid)]
+ const points=values.map((v,i)=>v==null?null:model.weights[i]*.04*Math.max(0,Math.min(1,v/model.caps[i])))
+ const score=missing.length||points.includes(null)?null:pennies(points.reduce((a,b)=>a+b,0))
+ return {score,values,points,missing,fees,service,comm,qty,count,opened,total}
+}
+const cell=(parent,tag,text)=>{const el=document.createElement(tag);parent.append(el);if(text!=null)el.textContent=text;return el}
+function input(parent,title,value,step='0.01',min=0,max){
+ const n=cell(parent,'input');n.type='number';n.min=min;n.step=step;if(max!=null)n.max=max;n.value=value??'';n.setAttribute('aria-label',title);return n
+}
+function tab(id){
+ if(id==='rollouts')renderVisits()
+ for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===id;b.classList.toggle('active',on);$(b.dataset.tab).hidden=!on}
+ if(id==='overview')openOverview()
+ if(id==='historyView')historyPage()
+ if(id==='analysis')renderAnalysis()
+ $('quickEdit').hidden=true
+ if(id==='dash'){scoreFilter();dashboard()}
+ if(id==='settings')settings()
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab))
+function start(){
+ initAnalysis()
+ $('workspace').hidden=false;$('login').hidden=true;$('picker').hidden=sample
+ $('mode').textContent=sample?'Fall 2026 benchmarks · Offline':'GotPhoto · '+jobs.length+' jobs'
+ $('results').hidden=true;filter();tab(sample?'dash':'explore')
+}
+function filter(){
+ const list=jobs.filter(j=>jobText(j).includes($('search').value.toLowerCase()))
+ for(const k of ['jobs','batch'])$(k).replaceChildren(...list.map(j=>new Option(j.name+' · '+j.id,j.id)))
+ if(!list.length)$('jobs').add(new Option('No matching jobs',''))
+}
+$('search').oninput=filter
+let session='',pending=new Set(),chain=Promise.resolve(),dirty=false,stop=false,loading=false,sequence=0
+function snapshot(){
+ return {version:3,rolloutDefaultVersion:1,catalog,assignments,schoolLinks,sample,cfg,rows,makeupRules,pairRules,preferred,extras:Array.from(additions,([t,ids])=>[t,[...ids]]),pending:[...pending],term:$('term').value}
+}
+function saveLocal(){
+ if(sample||!session)return chain
+ const seq=++sequence
+ dirty=true
+ $('cacheInfo').textContent='Saving in Scheduler…'
+ chain=chain.then(async()=>{
+ if(seq!==sequence)return
+ try{
+ await api('save',{data:snapshot(),importing:importFlag});importFlag=false
+ if(seq===sequence){
+ dirty=false
+ $('cacheInfo').textContent='Saved in Scheduler · '+new Date().toLocaleTimeString()
+ }
+ }catch(e){stop=true;$('cacheInfo').textContent='Not saved. '+e.message+' Use Save session for a backup.'}
+ })
+ return chain
+}
+window.addEventListener('beforeunload',e=>{if(dirty||loading){e.preventDefault();e.returnValue=true}})
+function resumeLabel(){
+ $('resumeJobs').hidden=!pending.size
+ $('resumeJobs').textContent='Resume unfinished jobs ('+pending.size+')'
+}
+$('stopJobs').onclick=()=>{stop=true;$('stopJobs').textContent='Finishing active reports…'}
+$('resumeJobs').onclick=()=>load([...pending],'analysis')
+$('missingJobs').onclick=()=>{
+ const have=new Set(rows.map(r=>r.id))
+ const t=$('term').value,q=$('findJob').value.trim().toLowerCase()
+ const ids=jobs.filter(j=>(!t||belongs(j,t))&&jobText(j).includes(q)).map(j=>String(j.id)).filter(id=>!have.has(id))
+ if(ids.length>20&&!confirm('Load '+ids.length+' missing jobs for this season and search?'))return
+ if(ids.length)$('scopeJobs').selectedIndex=0
+ if(ids.length)load(ids,'analysis')
+ else $('loadInfo').textContent='No missing reports in this view.'
+}
+async function load(ids,destination){
+ if(loading)return
+ if(!ids.length||!ids[0]){$('message').textContent='Select at least one job.';return}
+ const lookup=new Map(jobs.map(j=>[String(j.id),j]))
+ const failures=[],startTime=Date.now()
+ let cursor=0,done=0,last
+ stop=false;loading=true
+ $('workspace').inert=true
+ $('progressBox').hidden=false
+ $('stopJobs').hidden=false
+ $('stopJobs').textContent='Stop after active jobs'
+ $('jobProgress').max=ids.length
+ $('syncErrors').textContent='';$('message').textContent=''
+ ids.forEach(id=>pending.add(id))
+ function progress(final=false){
+ const estimate=done?Math.ceil((Date.now()-startTime)/done*(ids.length-done)/1000):0
+ $('jobProgress').value=done
+ $('jobStatus').textContent=(final?(done===ids.length?'Finished':'Stopped')+' · ':'')+(done-failures.length)+' loaded of '+ids.length+' · '+failures.length+' failed'+(final?' · '+pending.size+' unfinished overall':estimate?' · about '+Math.floor(estimate/60)+'m '+estimate%60+'s left':'')
+ }
+ async function worker(){
+ while(!stop&&cursor<ids.length){
+ const id=ids[cursor++],old=rows.find(r=>r.id===id)
+ try{
+ const data=await api('report',{id})
+ if(old&&['sales','active','students','fees','codes','opened'].some(k=>old[k]!=null&&data[k]==null))throw Error('Incomplete refresh. Saved report retained.')
+ last={...data,id,name:lookup.get(id).name,savedAt:Date.now(),date:new Date().toLocaleString(),edit:old?.edit||{}}
+ synced.add(id);pending.delete(id)
+ if(old){
+ rows[rows.indexOf(old)]=last
+ if(current===old){current=null;$('results').hidden=true}
+ }
+ else rows.push(last)
+ }catch(e){
+ failures.push((lookup.get(id)?.name||id)+' — '+e.message)
+ if(/429|401|Session ended|reconnect/i.test(e.message))stop=true
+ }
+ done++;progress()
+ if(destination==='analysis')renderAnalysis()
+ await saveLocal()
+ }
+ }
+ try{
+ progress();await saveLocal()
+ await Promise.all(Array.from({length:Math.min(ids.length,2)},worker))
+ const warning=failures.length?'Prior reports retained where available. '+failures.join(' / '):''
+ $('syncErrors').textContent=warning;$('issues').textContent=warning
+ if(destination==='historyView')tab('historyView')
+ else if(destination==='analysis')tab('analysis')
+ else if(ids.length>1||!last)tab('dash')
+ else detail(last)
+ }finally{
+ loading=false;$('workspace').inert=false;$('stopJobs').hidden=true
+ resumeLabel();progress(true)
+ }
+}
+$('load').onclick=()=>load([$('jobs').value])
+$('bulk').onclick=()=>load(Array.from($('batch').selectedOptions,o=>o.value))
+const fields=[
+ ['season','Season / year','text'],['district','District','text'],['type','School / service',['','Elementary','Middle','High','None']],['commission','Commission',['','Yes','No']],
+ ['rolls','Rollout override',1],['qty','Service units override',1],['extra','Extra services ($)'],['fee','Fee override ($)'],['production','Production ($)'],['shipping','Shipping ($)'],['outgoing','Outgoing payments ($)'],['count','Active codes override',1],['open','Opened codes override',1],['bought','Codes with paid orders',1]]
+function detail(x){
+ current=x;tab('explore');$('results').hidden=false
+ $('jobname').textContent=x.name;$('stamp').textContent=x.date+(sample?'':' · Job '+x.id)
+ $('warn').textContent=x.warnings.join(' ')
+ const base=[['Paid sales',x.sales,cash],['Paid orders',x.paid],['Active codes',x.active],['Codes opened',x.opened],['Reported fees',x.fees==null?null:Math.abs(x.fees),cash]]
+ cards('metrics',[...base,['Subjects',x.students],['All code records',x.codes],['Login visits',x.logins],['Buyer IDs',x.buyers],['Average sale',div(x.sales,x.paid),cash],['Excluded orders',x.other],['Processing fees',x.processing,cash],['Payment & other',x.payment,cash]])
+ $('formfields').replaceChildren()
+ for(const [k,label,t] of fields){
+ const l=cell($('formfields'),'label',label)
+ let el
+ if(Array.isArray(t)){el=cell(l,'select');for(const opt of t)el.add(new Option(opt||'Choose…',opt))}
+ else if(t==='text'){el=cell(l,'input');el.maxLength=100}
+ else el=input(l,label,null,t??.01,['rolls','count'].includes(k)?1:0)
+ el.name=k;el.value=x.edit[k]??''
+ }
+ $('sources').textContent='Elementary uses sticker strips. Middle and high use student IDs. Units default to subjects, then active codes. Check staff and sibling records. Use positive costs and exclude any already counted. Paid codes come from the Statistics funnel, not buyer IDs.'
+ breakdown($('formfields'),x)
+ $('match').replaceChildren()
+ for(const [name,v,f] of base){
+ const tr=$('match').insertRow();tr.insertCell().textContent=name;tr.insertCell().textContent=show(v,f)
+ const n=input(tr.insertCell(),name,null,'any'),diff=tr.insertCell()
+ n.oninput=()=>diff.textContent=v==null||!n.value?'—':show(pennies(v-n.valueAsNumber),f)
+ }
+ preview();$('results').scrollIntoView()
+}
+function preview(){
+ const a=calc(current)
+ cards('result',[['IRM GPA',a.score,n=>n.toFixed(2)],['Contribution',a.total,cash],['Per rollout',a.values[0],cash],['School commission',a.comm,cash],['Standard services',a.service,cash],['Units',a.qty],['Applied fees',a.fees,cash],['Per code',a.values[3],cash],['Gallery access',a.values[4],pct],['Paid participation',a.values[2],pct]])
+ $('note').textContent=a.missing.length?'To score, check '+a.missing.join(', '):'Provisional score · Before overhead and any labor or travel outside the rollout allowance.'
+ const b=$('breakdown');b.replaceChildren()
+ measures.forEach((name,i)=>{
+ const p=a.points[i],max=cfg.weights[i]*.04
+ cell(b,'div',name+' · '+show(a.values[i],n=>n.toFixed(2))+' / '+cfg.caps[i]+' → '+show(p,n=>n.toFixed(3))+' of '+max.toFixed(3)+' points')
+ const bar=cell(b,'div');bar.className='bar';cell(bar,'div').style.width=(max&&p?100*p/max:0)+'%'
+ })
+}
+function update(){
+ if(!$('edit').checkValidity())return
+ current.edit={}
+ for(const n of $('edit').elements)if(n.name&&n.value!=='')current.edit[n.name]=n.type==='number'?n.valueAsNumber:n.value
+ preview()
+}
+$('edit').oninput=()=>{update();saveLocal()}
+$('edit').onsubmit=e=>{e.preventDefault();update();tab('dash')}
+const pct=n=>n.toFixed(2)+'%'
+const cols=['Job','GPA','Paid sales','Rollouts','Contribution','Per rollout','Paid codes %','Sales / code','Access %','Avg sale','Paid orders','Active codes','Opened','Paid codes','Subjects','Logins','Commission','Standard service','Fees','Production','Shipping','Outgoing','Extra services','Type','Season','District','Retrieved','Job ID','Missing inputs']
+function line(x){
+ const a=calc(x),e=x.edit
+ return [x.name,a.score,x.sales,effective(x),a.total,...a.values.slice(0,1),...a.values.slice(2),x.paid,a.count,a.opened,e.bought,x.students,x.logins,a.comm,a.service,a.fees,e.production,e.shipping,e.outgoing,e.extra??0,e.type,e.season,e.district,x.date,sample?'':x.id,a.missing.join(', ')]
+}
+function dashboard(){
+ const q=$('filter').value.toLowerCase()
+ const termChoice=$('irmTerm').value,state=$('irmState').selectedIndex
+ const allowed=termChoice?new Set(seasonJobs(termChoice).map(jid)):null
+ visible=rows.filter(x=>(!allowed||allowed.has(x.id))&&(!state||(state===1)===(calc(x).score==null))&&[x.name,x.id,x.edit.season,x.edit.district,x.edit.type].join(' ').toLowerCase().includes(q)).map(x=>({x,l:line(x)}))
+ visible.sort((a,b)=>{
+ const v=a.l[sort],w=b.l[sort]
+ if(v==null||w==null)return Number(v==null)-Number(w==null)
+ return (ascending?1:-1)*(typeof v==='number'?v-w:String(v).localeCompare(String(w)))
+ })
+ const scores=visible.map(o=>o.l[1]).filter(v=>v!=null)
+ cards('summary',[['Jobs shown',visible.length],['Scored',scores.length],['Needs review',visible.length-scores.length],['Mean GPA',div(scores.reduce((a,b)=>a+b,0),scores.length),n=>n.toFixed(2)]])
+ const t=$('ranking');t.replaceChildren()
+ const h=t.createTHead().insertRow()
+ cols.forEach((name,i)=>{const b=cell(cell(h,'th'),'button',name+(i===sort?(ascending?' ↑':' ↓'):''));b.onclick=()=>{ascending=sort===i?!ascending:i===0;sort=i;dashboard()}})
+ const body=t.createTBody()
+ for(const {x,l} of visible){
+ const tr=body.insertRow()
+ l.forEach((v,i)=>{
+ const td=tr.insertCell()
+ if(!i){const b=cell(td,'button',v);b.className='alt';b.onclick=()=>detail(x);cell(td,'button','Edit inputs').onclick=()=>quickEntry(x)}
+ else if(i===1){
+ const tag=cell(td,'span',show(v,n=>n.toFixed(2)));tag.className='badge'
+ if(v==null){const note=cell(td,'div',calc(x).missing.join(', '));note.className='needNote'}
+ tag.style.background=v==null?'#eee':v>=3.5?'#c7efcd':v>=2.7?'#cfe6ff':v>=1.7?'#ffe6ac':'#ffd6cb'
+ }else td.textContent=show(v,[2,4,5,7,9,16,17,18,19,20,21,22].includes(i)?cash:[6,8].includes(i)?pct:String)
+ })
+ }
+ if(!visible.length)body.insertRow().insertCell().textContent='No jobs to display. Load a job in Job Explorer.'
+}
+$('filter').oninput=dashboard
+function download(name,content,type){
+ const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([content],{type}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function quote(v){
+ if(typeof v==='number')return String(pennies(v))
+ const s=String(v??'')
+ return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'
+}
+$('export').onclick=()=>download('IRM-comparison.csv','\ufeff'+[cols,...visible.map(o=>o.l)].map(l=>l.map(quote).join(',')).join('\r\n'),'text/csv')
+$('save').onclick=()=>download('IRM-'+(sample?'benchmarks':'jobs')+'.json',JSON.stringify(snapshot()),'application/json')
+const costs={commission:'Commission %',strips:'Sticker strip ($)',ids:'Student ID ($)',rollcost:'Per photographer rollout ($)'}
+function settings(){
+ $('feedback').textContent=''
+ $('weights').replaceChildren();$('costs').replaceChildren()
+ measures.forEach((name,i)=>{
+ const tr=$('weights').insertRow();tr.insertCell().textContent=name
+ input(tr.insertCell(),name+' weight',cfg.weights[i],.01,0,100).required=true
+ input(tr.insertCell(),name+' cap',cfg.caps[i],.01,.01,[2,4].includes(i)?100:undefined).required=true
+ })
+ for(const [k,name] of Object.entries(costs))input(cell($('costs'),'label',name),name,cfg[k],.01,0,k==='commission'?100:undefined).required=true
+ $('trialMode').hidden=sample;calibrate(cfg)
+}
+function valid(c){
+ return c.weights.length===6&&c.caps.length===6&&c.weights.every(v=>Number.isFinite(v)&&v>=0)&&Math.abs(c.weights.reduce((a,b)=>a+b,0)-100)<.00001&&c.caps.every((v,i)=>Number.isFinite(v)&&v>0&&(![2,4].includes(i)||v<=100))&&Object.keys(costs).every(k=>Number.isFinite(c[k])&&c[k]>=0)&&c.commission<=100
+}
+function apply(c){
+ cfg=c;saveLocal();settings();if(current)preview();dashboard();$('feedback').textContent='Applied to all jobs.'
+}
+function draftConfig(){
+ const v=Array.from($('config').querySelectorAll('input'),n=>n.valueAsNumber)
+ const c={weights:measures.map((_,i)=>v[i*2]),caps:measures.map((_,i)=>v[i*2+1])}
+ Object.keys(costs).forEach((k,i)=>c[k]=v[12+i])
+ return c
+}
+function calibrate(c){
+ const body=$('trialRows')
+ body.replaceChildren()
+ if(!valid(c)||c.commission>100){
+ $('trialNote').textContent='Complete all fields and check the weights. Current total '+show(c.weights.every(Number.isFinite)?pennies(c.weights.reduce((a,b)=>a+b,0)):null)+'%.'
+ return
+ }
+ const examples=$('trialMode').selectedIndex===1&&!sample?rows:benchmarks
+ const fmt=n=>n.toFixed(2)
+ let ready=0,low=0
+ for(const x of examples){
+ const a=calc(x),b=calc(x,c)
+ const tr=cell(body,'tr')
+ cell(tr,'td',x.name)
+ cell(tr,'td',show(a.score,fmt))
+ cell(tr,'td',show(b.score,fmt))
+ const delta=a.score==null||b.score==null?null:pennies(b.score-a.score)
+ const td=cell(tr,'td',show(delta,n=>(n>0?'+':'')+fmt(n)))
+ td.className=delta>0?'gain':delta<0?'loss':''
+ cell(tr,'td',show(b.total,cash))
+ cell(tr,'td',show(b.values[0],cash))
+ const before=calc(x,{...c,rollcost:0})
+ cell(tr,'td',show(before.values[0],cash))
+ const issue=b.total!=null&&b.total<=0
+ if(issue)low++
+ if(b.score!=null)ready++
+ cell(tr,'td',[issue?'At or below break-even':'',...b.missing].filter(Boolean).join(' · ')||'Complete')
+ }
+ $('trialNote').textContent=ready+' of '+examples.length+' scored · '+low+' at or below break-even on entered costs. '+(c.rollcost===0?'Rollout cost is currently $0.':'Using '+cash(c.rollcost)+' per photographer rollout.')
+}
+$('trialMode').onchange=()=>calibrate(draftConfig())
+$('config').oninput=()=>{$('feedback').textContent='Preview only';calibrate(draftConfig())}
+$('config').onsubmit=e=>{
+ e.preventDefault()
+ const c=draftConfig()
+ if(!valid(c)){$('feedback').textContent='Check benchmarks and make weights total 100%.';return}
+ apply(c)
+}
+$('reset').onclick=()=>apply(defaults())
+$('restore').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ e.target.value=''
+ try{
+ if(dirty||loading||!session)throw Error('Finish saving before importing.')
+ const s=JSON.parse(await file.text())
+ if(s.version!==3||s.sample!==false)throw Error('Choose a live version 3 session.')
+ 
+ const total=s.rows.reduce((a,x)=>a+Math.round((x.sales??0)*100),0)/100
+ if(!confirm('Import '+s.rows.length+' reports, '+Object.keys(s.makeupRules||{}).length+' Makeup Day rules and '+cash(total)+' in known sales? This replaces all shared GPBI reports, links and settings, including newer online edits.'))return
+ openSaved(s);importFlag=true;await saveLocal()
+ if(!dirty)$('cacheInfo').textContent='Imported '+rows.length+' reports · 0 skipped · '+Object.keys(makeupRules).length+' Makeup Day rules · Saved in Scheduler'
+ }catch(e){stop=true;$('cacheInfo').textContent='Import failed. '+e.message}
+}
+function restoreData(s){
+ if(s.version!==3||s.sample!==sample||!valid(s.cfg)||!Array.isArray(s.rows)||new Set(s.rows.map(x=>x.id)).size!==s.rows.length)throw Error()
+ for(const x of s.rows){
+ if(typeof x.name!=='string'||!/^\d+$/.test(x.id)||typeof x.id!=='string'||!Array.isArray(x.warnings)||!x.edit||!Number.isInteger(x.paid))throw Error()
+ for(const [k,,t] of fields){
+ const v=x.edit[k];if(v==null)continue
+ if(Array.isArray(t)?!t.includes(v):t==='text'?typeof v!=='string':!Number.isFinite(v)||v<0)throw Error()
+ }
+ for(const k of ['sales','fees','active','students','codes','opened','logins','buyers','payment','processing','other'])if(x[k]!=null&&!Number.isFinite(x[k]))throw Error()
+ }
+ const known=new Set(jobs.map(j=>String(j.id)))
+ const extra=readAdditions(s.extras)
+ pending=new Set((s.pending||[]).filter(id=>known.has(id)))
+ makeupRules=Object.fromEntries(Object.entries(s.makeupRules||{}).filter(([k,v])=>/^\d+$/.test(k)&&typeof v==='string'&&/^\d*$/.test(v)&&v!==k))
+ pairRules=readRules(s.pairRules)
+ preferred=Array.isArray(s.preferred)?s.preferred.slice(0,2):[]
+ additions=extra;synced.clear();rows=sample?s.rows:s.rows.filter(r=>known.has(r.id));cfg={...s.cfg};current=null
+ // Earlier backups used zero as the placeholder. Preserve deliberate zeros after migration.
+ if(s.rolloutDefaultVersion==null&&cfg.rollcost===0)cfg.rollcost=defaults().rollcost
+ $('results').hidden=true;$('filter').value=''
+}
+const headings=['School / job','IRM 2.0','Sales','Accesses','Logins','Orders','Avg. sale','Sales / access','Purchasing %','Accessing %','Gap (pp)','Last updated']
+let orderBy=0,up=true,matching=[],exportData=[]
+const synced=new Set()
+function jobText(j){return [j.name,...(j.labels||[]),j.id].join(' ').toLowerCase()}
+function termOf(j){
+ for(const label of [j.name,...(j.labels||[])]){
+ const m=label.normalize('NFKC').match(/(fall|spring|winter|summer)[\s._\/–—-]*['’]?(?:20)?(\d\d)(?!\d)/i)
+ if(m)return m[1][0].toUpperCase()+m[1].slice(1).toLowerCase()+' 20'+m[2]
+ }
+ return 'Unclassified'
+}
+function initAnalysis(){
+ $('ovNav').hidden=sample
+ $('historyNav').hidden=sample
+ $('analysisNav').hidden=sample
+ const counts=new Map(),unknown=[]
+ for(const j of jobs){
+ const t=termOf(j)
+ counts.set(t,(counts.get(t)||0)+1)
+ if(t==='Unclassified')unknown.push(j)
+ }
+ $('jobStats').textContent=jobs.length+' jobs from GP · '+unknown.length+' unclassified · View matching details'
+ $('examples').replaceChildren()
+ for(const j of unknown.slice(0,5))cell($('examples'),'div',[...new Set([j.name,...(j.labels||[])])].join(' / '))
+ for(const [t,ids] of additions){const n=jobs.filter(j=>ids.has(String(j.id))&&termOf(j)!==t).length;if(n)counts.set(t,(counts.get(t)||0)+n)}
+ const terms=[...counts.keys()].sort((a,b)=>(Number(b.slice(-4))||0)-(Number(a.slice(-4))||0)||a.localeCompare(b))
+ seasonNames=terms.filter(t=>t!=='Unclassified')
+ $('term').replaceChildren(new Option('All seasons',''),...terms.map(s=>new Option(s+' ('+counts.get(s)+')',s)))
+}
+function reportValues(x){
+ const {sales:s,active:a,opened:l,paid:o}=x
+ const pct=n=>a&&n!=null?100*n/a:null
+ return [x.name,calc(x).score,s,a,l,o,div(s,o),div(s,a),pct(o),pct(l),pct(l==null?null:l-o),x.date]
+}
+function renderAnalysis(){
+ candidates()
+ const q=$('findJob').value.trim().toLowerCase(),term=$('term').value
+ const byId=new Map(rows.map(x=>[x.id,x]))
+ matching=jobs.filter(j=>(!term||belongs(j,term))&&jobText(j).includes(q)&&(!$('scopeJobs').selectedIndex||byId.has(String(j.id))))
+ const data=matching.map(j=>{
+ const id=String(j.id),x=byId.get(id)
+ return {id,x,v:x?reportValues({...x,name:j.name}):[j.name]}
+ })
+ data.sort((a,b)=>{
+ const l=a.v[orderBy],r=b.v[orderBy]
+ if(l==null||r==null)return (l==null)-(r==null)
+ return (up?1:-1)*(typeof l==='string'?l.localeCompare(r,undefined,{numeric:true}):l-r)
+ })
+ exportData=data.filter(d=>d.x)
+ const n=exportData.length
+ $('syncJobs').textContent='Refresh from GP ('+data.length+')'
+ $('loadInfo').textContent=data.length?n+' of '+data.length+' matching jobs loaded. '+(n?'':'Refresh to see sales and activity.'):'No matching jobs. Try another season or search.'
+ for(const k of ['schoolHead','schoolBody','schoolFoot'])$(k).replaceChildren()
+ const header=cell($('schoolHead'),'tr')
+ headings.forEach((h,i)=>{
+ const th=cell(header,'th')
+ if(i===11){th.textContent=h;return}
+ const b=cell(th,'button',h+(i===orderBy?(up?' ↑':' ↓'):''))
+ b.onclick=()=>{up=i===orderBy?!up:i===0;orderBy=i;renderAnalysis()}
+ })
+ function draw(target,v,id,x){
+ const tr=cell($(target),'tr')
+ const first=cell(tr,'td')
+ if(id){
+ const b=cell(first,'button',v[0])
+ b.title='Job '+id
+ b.onclick=()=>x?detail(x):load([id],'analysis')
+ if(x){
+ const refresh=cell(first,'button','Refresh')
+ refresh.className='refreshOne'
+ refresh.onclick=()=>load([id],'analysis')
+ }
+ }else first.textContent=v[0]
+ for(let i=1;i<headings.length;i++){
+ const value=v[i]
+ const td=cell(tr,'td',displayStat(value,i))
+ if(i===11&&id)td.textContent=x?(synced.has(id)?'':'Saved · ')+value:'Not loaded'
+ if(i===2&&value!=null)td.className='money'
+ }
+ }
+ for(const d of data)draw('schoolBody',d.v,d.id,d.x)
+ if(n){
+ const total={name:'Loaded total ('+n+')',edit:{}}
+ for(const k of ['sales','active','opened','paid'])total[k]=exportData.every(d=>d.x[k]!=null)?exportData.reduce((s,d)=>s+d.x[k],0):null
+ const v=reportValues(total);v[1]=null;totalValues=v
+ draw('schoolFoot',v)
+ }
+}
+for(const id of ['findJob','term','scopeJobs'])$(id).oninput=renderAnalysis
+$('syncJobs').onclick=()=>{
+ if(!matching.length)return
+ if(matching.length>20&&!confirm('Read '+matching.length+' jobs in groups of up to three from GotPhoto? This may take several minutes.'))return
+ load(matching.map(j=>String(j.id)),'analysis')
+}
+$('exportJobs').onclick=()=>{
+ if(!exportData.length){$('loadInfo').textContent='Load a matching job before exporting.';return}
+ download('School-Analysis.csv',[['Job ID',...headings],...exportData.map(d=>[d.id,...d.v])].map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv')
+}
+function displayStat(value,i){return show(value,[2,6,7].includes(i)?cash:[1,8,9,10].includes(i)?z=>z.toFixed(2)+(i===8||i===9?'%':''):String)}
+let additions=new Map(),totalValues
+function added(j,t){return additions.get(t)?.has(String(j.id))}
+function belongs(j,t){return termOf(j)===t||!!added(j,t)}
+function candidates(){
+ const t=$('term').value,q=$('extraSearch').value.trim().toLowerCase()
+ $('extraPanel').hidden=!t||t==='Unclassified'
+ if($('extraPanel').hidden)return
+ const available=jobs.filter(j=>!belongs(j,t)&&jobText(j).includes(q))
+ $('extraJob').replaceChildren(new Option(available.length?'Choose a GP job':'No matches',''),...available.map(j=>new Option(j.name+' · '+j.id,j.id)))
+ $('extraList').replaceChildren()
+ for(const j of jobs.filter(j=>added(j,t))){
+ const line=cell($('extraList'),'div',j.name+' · '+j.id+' ')
+ cell(line,'button','Remove from '+t).onclick=()=>{
+ additions.get(t).delete(String(j.id))
+ refreshTerms(t)
+ }
+ }
+}
+$('term').addEventListener('change',()=>saveLocal())
+function refreshTerms(t){
+ initAnalysis()
+ $('term').value=t
+ renderAnalysis();saveLocal()
+}
+$('extraSearch').oninput=candidates
+$('extraAdd').onclick=()=>{
+ const t=$('term').value,id=$('extraJob').value
+ if(!id||!t||t==='Unclassified')return
+ if(!additions.has(t))additions.set(t,new Set())
+ additions.get(t).add(id)
+ $('findJob').value='';$('scopeJobs').selectedIndex=0;$('extraSearch').value=''
+ refreshTerms(t)
+ if(!rows.some(x=>x.id===id))load([id],'analysis')
+}
+function readAdditions(list=[]){
+ const result=new Map()
+ for(const [t,ids] of list){
+ if(!/^(Fall|Spring|Summer|Winter) 20\d\d$/.test(t)||!Array.isArray(ids)||!ids.every(id=>typeof id==='string'&&/^\d+$/.test(id)))throw Error()
+ result.set(t,new Set(ids))
+ }
+ return result
+}
+$('saveAnalysis').onclick=()=>$('save').click()
+function makeReport(title,subtitle,records,opts=null){
+ // ASCII PDF syntax with WinAnsi text represented by hex strings.
+ const objects=['','<< /Type /Catalog /Pages 2 0 R >>','',
+ ...['Helvetica','Helvetica-Bold'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>')]
+ const pages=[],widths=opts?.widths||[188,40,68,48,42,42,54,54,60,60,76]
+ const labels=opts?.labels||['School / job','IRM|2.0','Sales','Accesses','Logins','Orders','Avg. sale','Sales per|access','Purchasing|%','Accessing|%','Accessing less|purchasing (pp)']
+ const hex=s=>Array.from(String(s).normalize('NFC'),c=>{
+ const code={'—':151,'–':150,'’':146,'‘':145,'“':147,'”':148,'…':133}[c]??c.codePointAt(0)
+ return (code>=32&&code<=255?code:63).toString(16).padStart(2,'0')
+ }).join('')
+ const count=Math.ceil(records.length/38)
+ for(let i=0;i<count;i++){
+ let stream='0.45 w\n'
+ function text(s,x,y,w,size,bold=false,right=false,blue=false){
+ const units=Array.from(String(s)).reduce((n,c)=>n+(/[MW@%]/.test(c)?1:/[A-Z]/.test(c)?.79:/[ .,il:]/.test(c)?.32:.61),0)
+ const pt=Math.min(size,w/Math.max(1,units))
+ const offset=right?Math.max(0,w-Array.from(String(s)).reduce((a,c)=>a+(/[.,]/.test(c)?.278:c==='%'?.889:c==='—'?1:.556),0)*pt):0
+ stream+=(blue?'0 0 .86':'0 0 0')+' rg BT /F'+(bold?2:1)+' '+pt.toFixed(3)+' Tf '+(x+offset).toFixed(2)+' '+y+' Td <'+hex(s)+'> Tj ET\n'
+ }
+ text('iSmile Studios   /   School Analysis     ·     '+title,30,580,560,13,true)
+ text(new Date().toLocaleDateString('en-US')+'     /     Page '+(i+1)+' of '+count,620,580,144,9)
+ text(subtitle,30,564,730,9)
+ function row(values,y,height,header=false,total=false){
+ let x=30
+ if(total)stream+='.92 g 30 '+y+' 732 '+height+' re f\n'
+ widths.forEach((w,k)=>{
+ stream+=x+' '+y+' '+w+' '+height+' re S\n'
+ const lines=header?values[k].split('|'):[values[k]]
+ lines.forEach((s,l)=>text(s,x+3,y+(header?5+9*(lines.length-1-l):3.5),w-6,header?8:8.5,header||total||k===1,!header&&k>(opts?1:0),k===1))
+ x+=w
+ })
+ }
+ row(labels,532,25,true)
+ records.slice(i*38,i*38+38).forEach((r,n)=>row(r,519-n*13,13,false,i*38+n===records.length-1))
+ text(opts?.note||'Paid orders and opened codes as a share of active codes. Gap in percentage points. Dashes indicate unavailable values. Totals use loaded jobs only.',30,20,732,8)
+ const content=objects.push('<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream')-1
+ pages.push(objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+content+' 0 R >>')-1)
+ }
+ objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map(p=>p+' 0 R').join(' ')+'] >>'
+ let pdf='%PDF-1.4\n',xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n'
+ for(let i=1;i<objects.length;i++){
+ xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n'
+ pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n'
+ }
+ return pdf+xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n'
+}
+$('pdfJobs').onclick=()=>{
+ const t=$('term').value||'All seasons',n=exportData.length
+ if(!n){$('loadInfo').textContent='Load a matching GP report before exporting.';return}
+ const q=$('findJob').value.trim()
+ const missing=jobs.filter(j=>(!$('term').value||belongs(j,t))&&jobText(j).includes(q)).length-n
+ if(missing&&!confirm('Export '+n+' loaded jobs? '+missing+' matching jobs have no report and will be omitted.'))return
+ const desc=n+' loaded jobs · '+missing+' unloaded omitted'+(q?' · Search: '+q:'')+' · Latest available reports, including saved snapshots'
+ const data=[...exportData.map(d=>d.v),totalValues].map(v=>v.slice(0,11).map((a,i)=>displayStat(a,i)))
+ download('School-Analysis-'+t.replaceAll(' ','-')+'.pdf',makeReport(t,desc,data),'application/pdf')
+}
+let seasonNames=[],pairRules={},preferred=[],viewPairs=[],pairSort=0,pairAsc=true
+const jid=j=>String(j.id)
+const currentPair=()=>[$('primaryTerm').value,$('priorTerm').value]
+const ruleKey=()=>currentPair().sort().join('|')
+function readRules(obj={}){
+ const out={}
+ for(const [k,v] of Object.entries(obj)){
+ if(!/^(Fall|Winter|Spring|Summer) 20\d\d\|(Fall|Winter|Spring|Summer) 20\d\d$/.test(k)||!v||typeof v!=='object')throw Error()
+ const map={}
+ for(const [a,b] of Object.entries(v)){
+ if(!/^\d+$/.test(a)||typeof b!=='string'||(b!==''&&(!/^\d+$/.test(b)||v[b]!==a||a===b)))throw Error()
+ map[a]=b
+ }
+ out[k]=map
+ }
+ return out
+}
+function seasonJobs(t){return jobs.filter(j=>belongs(j,t)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))}
+function historyPage(){
+ makeupPanel()
+ const store=new Map(rows.map(r=>[r.id,r]))
+ const list=$('seasonList');list.replaceChildren()
+ $('seasonMsg').textContent=$('syncErrors').textContent
+ for(const t of seasonNames){
+ const group=seasonJobs(t),saved=group.map(j=>store.get(jid(j))).filter(Boolean)
+ const tr=cell(list,'tr')
+ cell(tr,'td',t);cell(tr,'td',saved.length+' / '+group.length)
+ const times=saved.map(x=>x.savedAt||Date.parse(x.date))
+ const date=f=>!saved.length?'—':times.every(Number.isFinite)?new Date(f(...times)).toLocaleString():'See job dates'
+ cell(tr,'td',date(Math.min));cell(tr,'td',date(Math.max))
+ const actions=cell(tr,'td')
+ for(const name of ['View','Load missing','Refresh']){
+ if(name==='Load missing'&&saved.length===group.length||name==='Refresh'&&!saved.length)continue
+ const b=cell(actions,'button',name);b.className='alt'
+ b.onclick=()=>{
+ if(name==='View'){
+ $('term').value=t;$('findJob').value='';$('scopeJobs').selectedIndex=0;tab('analysis');saveLocal();return
+ }
+ const ids=group.map(jid).filter(id=>name==='Refresh'||!store.has(id))
+ if(confirm(name+' · '+t+' · Request '+ids.length+' reports from GotPhoto?'))load(ids,'historyView')
+ }
+ }
+ }
+ $('primaryTerm').replaceChildren(...seasonNames.map(t=>new Option(t,t)))
+ const p=[preferred[0],$('term').value,...seasonNames].find(t=>seasonNames.includes(t))
+ if(p)$('primaryTerm').value=p
+ choosePrior(preferred[1])
+}
+function choosePrior(last){
+ const p=$('primaryTerm').value,others=seasonNames.filter(t=>t!==p)
+ $('priorTerm').replaceChildren(...others.map(t=>new Option(t,t)))
+ const previous=p.slice(0,-4)+(Number(p.slice(-4))-1)
+ if(others.length)$('priorTerm').value=[last,previous,...others].find(t=>others.includes(t))
+ preparePairs()
+}
+function preparePairs(){
+ const [a,b]=currentPair()
+ for(const [id,t] of [['leftJob',a],['rightJob',b]]){
+ $(id).replaceChildren(new Option('Select a job',''),...grouped(t).map(j=>new Option(bundleName(j)+' · '+j.id,jid(j))))
+ }
+ $('pairNote').textContent=''
+ renderPairs()
+}
+$('primaryTerm').onchange=()=>{choosePrior();preferred=currentPair();saveLocal()}
+$('priorTerm').onchange=()=>{preparePairs();preferred=currentPair();saveLocal()}
+$('pairQuery').oninput=$('pairFilter').onchange=renderPairs
+function normalizeJob(j){
+ return j.name.normalize('NFKC').toLowerCase().replace(/(fall|spring|winter|summer)[\s._\/–—-]*['’]?(?:20)?\d\d(?!\d)/g,' ').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+}
+function pairUp(left,right,rules){
+ const resolve=schoolNames()
+ const groups=(list,alias=false)=>{
+ const map=new Map()
+ for(const j of list){
+ const key=alias?resolve(normalizeJob(j)):normalizeJob(j)
+ if(!key)continue
+ if(!map.has(key))map.set(key,[])
+ map.get(key).push(j)
+ }
+ return map
+ }
+ const aa=groups(left,true),bb=groups(right,true)
+ const a=groups(left),b=groups(right),index=new Map(right.map(j=>[jid(j),j])),used=new Set(),result=[]
+ for(const l of left){
+ const id=jid(l),key=normalizeJob(l),manual=id in rules
+ let r=manual?index.get(rules[id]):null
+ if(!manual&&a.get(key)?.length===1&&b.get(key)?.length===1){
+ const candidate=b.get(key)[0]
+ if(!(jid(candidate) in rules))r=candidate
+ }
+ let alias=false
+ if(!manual&&!r&&!b.has(key)&&key&&aa.get(resolve(key))?.length===1&&bb.get(resolve(key))?.length===1){
+ const candidate=bb.get(resolve(key))[0]
+ if(!(jid(candidate) in rules)&&!a.has(normalizeJob(candidate))){r=candidate;alias=true}
+ }
+ if(r&&(jid(r)===id||used.has(jid(r))))r=null
+ if(r)used.add(jid(r))
+ result.push({l,r,status:r?(manual?'Manual':alias?'Alias':'Matched'):manual?'Unmatched':b.has(key)?'Review':'Primary only'})
+ }
+ for(const r of right)if(!used.has(jid(r)))result.push({r,status:jid(r) in rules?'Unmatched':a.has(normalizeJob(r))?'Review':'Comparison only'})
+ return result
+}
+function revisePair(mode){
+ const key=ruleKey(),a=$('leftJob').value,b=$('rightJob').value
+ if(!currentPair().every(Boolean))return
+ if(mode==='reset'){
+ if(!confirm('Remove manual choices for these two seasons and match by name again?'))return
+ delete pairRules[key]
+ }else{
+ if(!a||mode==='link'&&(!b||a===b)){$('pairNote').textContent='Choose a primary job and a different comparison job to link.';return}
+ const rules=pairRules[key]??={}
+ for(const id of mode==='link'?[a,b]:[a]){
+ if(rules[id])delete rules[rules[id]]
+ delete rules[id]
+ }
+ if(mode==='link'){rules[a]=b;rules[b]=a}else rules[a]=''
+ }
+ $('pairNote').textContent='Matching updated for these seasons.'
+ renderPairs();saveLocal()
+}
+$('linkJobs').onclick=()=>revisePair('link')
+$('unlinkJobs').onclick=()=>revisePair('unlink')
+$('resetPairs').onclick=()=>revisePair('reset')
+function pairMetrics(l,r){
+ const metrics=x=>x?reportValues(x):[]
+ const a=metrics(l),b=metrics(r)
+ const delta=a[2]!=null&&b[2]!=null?pennies(a[2]-b[2]):null
+ return [a[2],b[2],delta,div(delta,b[2]),a[8],b[8],a[9],b[9],a[6],b[6],a[7],b[7]]
+}
+function formatMetric(v,i){
+ if(v==null)return '—'
+ const val=i===3?(v*100).toFixed(2)+'%':i>=4&&i<=7?v.toFixed(2)+'%':cash(v)
+ return (i===2||i===3)&&v>0?'+'+val:val
+}
+function comparisonCols(){
+ const [a,b]=currentPair()
+ return ['Primary job','Comparison job','Match',a+' sales',b+' sales','Change','Growth',...[ 'Purchasing','Accessing','Avg. sale','Sales / access'].flatMap(m=>[a+' '+m,b+' '+m])]
+}
+function renderPairs(){
+ const [a,b]=currentPair(),q=$('pairQuery').value.trim().toLowerCase(),filter=$('pairFilter').selectedIndex
+ const store=new Map(rows.map(x=>[x.id,x]))
+ for(const k of ['pairHead','pairBody','pairSummary'])$(k).replaceChildren()
+ viewPairs=[]
+ if(!a||!b){$('pairStatus').textContent='Two named seasons are needed for comparison.';return}
+ const pairs=pairUp(grouped(a),grouped(b),pairRules[ruleKey()]||{})
+ for(const p of pairs){
+ const {l,r}=p
+ const x=combined(l,store),y=combined(r,store)
+ p.missing=!!((l&&!x)||(r&&!y))
+ if(![l,r].some(j=>j&&[j,...j.extras||[]].some(z=>jobText(z).includes(q)))||filter===1&&l&&r||filter===2&&(!l||!r)||filter===3&&!p.missing)continue
+ p.values=[bundleName(l),bundleName(r),p.status,...pairMetrics(x,y)]
+ viewPairs.push(p)
+ }
+ const comparable=viewPairs.filter(p=>p.values[5]!=null)
+ const sum=k=>comparable.length?pennies(comparable.reduce((s,p)=>s+p.values[k],0)):null
+ const x=sum(3),y=sum(4),diff=x==null?null:pennies(x-y)
+ $('pairStatus').textContent=viewPairs.length+' rows · '+comparable.length+' matched with sales · '+viewPairs.filter(p=>!p.l||!p.r).length+' unpaired · '+viewPairs.filter(p=>p.missing).length+' rows missing reports. Select a match label to review it.'
+ cards('pairSummary',[[a+' · matched',x,cash],[b+' · matched',y,cash],['Sales change',diff,cash],['Growth',div(diff,y),rate]])
+ const head=cell($('pairHead'),'tr')
+ comparisonCols().forEach((h,i)=>{
+ const button=cell(cell(head,'th'),'button',h+(pairSort===i?(pairAsc?' ↑':' ↓'):''))
+ button.onclick=()=>{pairAsc=pairSort===i?!pairAsc:i<3;pairSort=i;renderPairs()}
+ })
+ viewPairs.sort((p,q)=>{
+ const u=p.values[pairSort],v=q.values[pairSort]
+ if(u==null||v==null)return (u==null)-(v==null)
+ return (pairAsc?1:-1)*(typeof u==='string'?u.localeCompare(v):u-v)
+ })
+ for(const p of viewPairs){
+ const tr=cell($('pairBody'),'tr')
+ for(const j of [p.l,p.r])cell(tr,'td',j?bundleName(j)+(combined(j,store)?'':' · Not loaded'):'—')
+ const button=cell(cell(tr,'td'),'button',p.status)
+ button.className=p.l&&p.r?'alt':'reviewButton'
+ button.onclick=()=>{
+ $('pairEdit').open=true;$('leftJob').value=p.l?jid(p.l):'';$('rightJob').value=p.r?jid(p.r):''
+ $('pairNote').textContent='';$('pairEdit').scrollIntoView({block:'center'})
+ }
+ p.values.slice(3).forEach((v,i)=>{
+ const td=cell(tr,'td',formatMetric(v,i))
+ if((i===2||i===3)&&v)td.className=v>0?'gain':'loss'
+ })
+ }
+}
+$('pairCSV').onclick=()=>{
+ if(!viewPairs.length)return
+ const records=viewPairs.map(p=>[...p.values.slice(0,3),...p.values.slice(3).map(formatMetric),p.missing?'Yes':'No'])
+ download('Season-comparison.csv','\ufeff'+[[...comparisonCols(),'Missing reports'],...records].map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv')
+}
+$('pairPDF').onclick=()=>{
+ if(!viewPairs.length)return
+ const [a,b]=currentPair()
+ const valid=viewPairs.filter(p=>p.values[5]!=null)
+ const totals=[3,4].map(i=>valid.length?pennies(valid.reduce((s,p)=>s+p.values[i],0)):null)
+ const d=valid.length?pennies(totals[0]-totals[1]):null
+ const records=viewPairs.map(p=>[bundleName(p.l)||bundleName(p.r),p.status+((p.l?.extras?.length||p.r?.extras?.length)?' +MU':'')+(p.missing?' *':''),...p.values.slice(3).map(formatMetric)])
+ records.push(['Matched sales ('+valid.length+')','',...[...totals,d,div(d,totals[1])].map(formatMetric),...Array(8).fill('')])
+ const opts={widths:[127,75,57,57,54,42,38,38,38,38,42,42,42,42],
+ labels:['School / job','Match','A|Sales','B|Sales','Change','Growth','A|Buy %','B|Buy %','A|Open %','B|Open %','A|Avg sale','B|Avg sale','A|$/code','B|$/code'],
+ note:'* Missing report. +MU includes makeup sales. Totals include only matched jobs with both sales figures. Buy = orders per code. Open = opened codes per code.'}
+ download('GPBI-'+a.replace(' ','-')+'-vs-'+b.replace(' ','-')+'.pdf',makeReport('A: '+a+'   vs   B: '+b,viewPairs.length+' visible rows · '+valid.length+' paired sales figures · Saved reports'+($('pairQuery').value?' · Search: '+$('pairQuery').value:''),records,opts),'application/pdf')
+}
+let makeupRules={}
+const specialTerm='Fall 2025'
+function makeupKey(j){
+ return normalizeJob(j).replace(/\b(?:make\s*ups?|re\s*takes?)(?:\s+days?)?\b/g,' ').replace(/\s+/g,' ').trim()
+}
+function grouped(t){
+ const list=seasonJobs(t)
+ if(t!==specialTerm)return list
+ const resolve=schoolNames()
+ const roots=list.filter(j=>makeupKey(j)===normalizeJob(j)&&!makeupRules[jid(j)])
+ const children=new Map(),unlinked=[]
+ for(const j of list){
+ if(roots.includes(j))continue
+ const k=makeupKey(j),rule=makeupRules[jid(j)]
+ let options=roots.filter(r=>rule!==undefined?jid(r)===rule:k&&normalizeJob(r)===k)
+ if(rule===undefined&&k&&!options.length)options=roots.filter(r=>resolve(normalizeJob(r))===resolve(k))
+ if(options.length!==1){unlinked.push({...j,needsLink:rule!==''});continue}
+ const id=jid(options[0])
+ if(!children.has(id))children.set(id,[])
+ children.get(id).push(j)
+ }
+ return [...roots.map(j=>({...j,extras:children.get(jid(j))||[]})),...unlinked]
+}
+function bundleName(j){return j?j.name+(j.extras?.length?' + Makeup ('+j.extras.length+')':j.needsLink?' · Review makeup':''):undefined}
+function combined(j,store){
+ if(!j)return
+ const base=store.get(jid(j))
+ if(!j.extras?.length)return base
+ const reports=[base,...j.extras.map(m=>store.get(jid(m)))]
+ if(reports.some(r=>!r))return
+ return {...base,active:null,opened:null,students:null,paid:reports.reduce((s,x)=>s+x.paid,0),
+ sales:reports.every(r=>r.sales!=null)?pennies(reports.reduce((s,x)=>s+x.sales,0)):null}
+}
+function makeupPanel(){
+ const list=seasonJobs(specialTerm),groups=grouped(specialTerm)
+ const links=new Map(groups.flatMap(g=>(g.extras||[]).map(j=>[jid(j),jid(g)])))
+ const needs=groups.filter(g=>g.needsLink).length
+ $('muPanel').hidden=!list.length
+ $('muCount').textContent='Fall 2025 Makeup Days · '+links.size+' combined · '+needs+' to review'
+ const id=$('muChild').value
+ $('muChild').replaceChildren(new Option('Choose a Fall 2025 job',''),...list.map(j=>new Option(j.name+' · '+j.id,jid(j))))
+ if(list.some(j=>jid(j)===id))$('muChild').value=id
+ const body=$('muRows');body.replaceChildren()
+ const store=new Map(rows.map(r=>[r.id,r]))
+ for(const j of list){
+ const key=jid(j),parent=list.find(m=>jid(m)===links.get(key))
+ if(!parent&&normalizeJob(j)===makeupKey(j)&&!(key in makeupRules))continue
+ if($('muOnly').selectedIndex===1&&(parent||makeupRules[key]===''))continue
+ const tr=cell(body,'tr')
+ cell(tr,'td',j.name);cell(tr,'td',show(store.get(key)?.sales,cash))
+ cell(tr,'td',parent?parent.name+(key in makeupRules?' · Manual':' · Auto'):makeupRules[key]===''?'Separate':'Review')
+ cell(cell(tr,'td'),'button','Edit').onclick=()=>{$('muChild').value=key;parentOptions();$('muChild').focus()}
+ }
+ parentOptions()
+}
+function parentOptions(){
+ const child=$('muChild').value
+ const valid=grouped(specialTerm).filter(j=>jid(j)!==child&&makeupKey(j)===normalizeJob(j)&&!makeupRules[jid(j)])
+ $('muParent').replaceChildren(new Option('Auto-match','auto'),new Option('Keep separate',''),...valid.map(j=>new Option(j.name+' · '+j.id,jid(j))))
+ $('muParent').value=makeupRules[child]??'auto'
+ $('muMessage').textContent=''
+}
+$('muChild').onchange=parentOptions
+$('muApply').onclick=()=>{
+ const id=$('muChild').value,target=$('muParent').value
+ if(!id||$('muParent').selectedIndex<0){$('muMessage').textContent='Choose a job and how to handle it.';return}
+ if(target&&target!=='auto'&&grouped(specialTerm).some(g=>jid(g)===id&&g.extras?.length)){
+ $('muMessage').textContent='This job already has makeup reports. Reassign those first.';return
+ }
+ if(target==='auto')delete makeupRules[id];else makeupRules[id]=target
+ makeupPanel();preparePairs();saveLocal()
+ $('muMessage').textContent='Updated. Original GP reports unchanged.'
+}
+function openOverview(){
+ const old=$('ovTerm').value
+ $('ovTerm').replaceChildren(...seasonNames.map(t=>new Option(t,t)))
+ const saved=new Set(rows.map(r=>r.id))
+ const t=[old,$('term').value,preferred[0]].find(t=>seasonNames.includes(t))||seasonNames.find(t=>seasonJobs(t).some(j=>saved.has(jid(j))))||seasonNames[0]
+ if(t)$('ovTerm').value=t
+ drawOverview()
+}
+$('ovTerm').onchange=drawOverview
+$('ovHistory').onclick=()=>{
+ const t=$('ovTerm').value
+ tab('historyView')
+ if(t){$('primaryTerm').value=t;choosePrior()}
+}
+function drawOverview(){
+ const t=$('ovTerm').value,store=new Map(rows.map(r=>[r.id,r]))
+ const group=grouped(t),raw=seasonJobs(t),loaded=raw.filter(j=>store.has(jid(j))).length
+ const entries=group.map(j=>({j,x:combined(j,store)})).filter(o=>o.x)
+ const sales=entries.filter(o=>o.x.sales!=null).sort((a,b)=>b.x.sales-a.x.sales)
+ const sum=(arr,k)=>arr.length?pennies(arr.reduce((s,o)=>s+o.x[k],0)):null
+ const total=sum(sales,'sales'),n=group.length
+ $('ovStatus').textContent=loaded+' / '+raw.length+' GP reports saved · '+sales.length+' / '+n+' jobs with complete sales · '+(raw.length-n)+' makeup reports grouped. '+(group.some(j=>j.needsLink)?'Review unresolved makeup jobs in Saved Seasons & Comparisons. ':'')+(sales.length<n?'Partial totals exclude incomplete jobs.':'')
+ const board=$('ovCards');board.replaceChildren()
+ function metric(label,k,by,fmt){
+ const valid=entries.filter(o=>o.x[k]!=null&&(!by||o.x[by]!=null))
+ const v=by?div(sum(valid,k),sum(valid,by)):sum(valid,k)
+ const box=cell(board,'article',label)
+ cell(box,'strong',show(v,fmt));cell(box,'small',valid.length+' / '+n+' jobs')
+ }
+ metric('Paid sales','sales',null,cash);metric('Paid orders','paid',null,String)
+ metric('Average sale','sales','paid',cash);metric('Roster subjects','students',null,String)
+ metric('Purchasing','paid','active',rate);metric('Accessing','opened','active',rate)
+ metric('Sales / access','sales','active',cash)
+ const bands=$('bands');bands.replaceChildren()
+ for(const [label,lo,hi] of [['Under $3,000',-Infinity,3000],['$3,000 to under $10,000',3000,10000],['$10,000 and up',10000,Infinity]]){
+ const list=sales.filter(o=>o.x.sales>=lo&&o.x.sales<hi),v=total==null?null:sum(list,'sales')??0,f=div(v,total)
+ const line=cell(bands,'div');line.className='ovLine'
+ cell(line,'span',label+' · '+list.length+' jobs')
+ cell(line,'b',show(v,cash)+' · '+show(f,rate))
+ const bar=cell(bands,'div');bar.className='ovTrack';cell(bar,'div').style.width=Math.max(0,Math.min(100,(f||0)*100))+'%'
+ }
+ function rank(id,list){
+ const el=$(id);el.replaceChildren()
+ if(!list.length)cell(el,'p','No qualifying jobs in saved reports.')
+ for(const {j,x,d} of list){
+ const line=cell(el,'div');line.className='ovLine'
+ cell(line,'span',bundleName(j));cell(line,'b',cash(d??x.sales)).className=d<0?'loss':'gain'
+ }
+ }
+ rank('leaders',sales.slice(0,10));rank('smallJobs',sales.filter(o=>o.x.sales<3000))
+ const prev=t.slice(0,-4)+(Number(t.slice(-4))-1)
+ const paired=pairUp(group,grouped(prev),pairRules[[t,prev].sort().join('|')]||{})
+ const changes=[]
+ for(const {l,r} of paired){
+ const x=combined(l,store),y=combined(r,store)
+ if(x?.sales!=null&&y?.sales!=null)changes.push({j:l,d:pennies(x.sales-y.sales)})
+ }
+ $('declineNote').textContent=t?'Compared with '+prev+' · '+changes.length+' matches with sales in both seasons.':'Select a season.'
+ rank('declines',changes.filter(o=>o.d<0).sort((a,b)=>a.d-b.d).slice(0,10))
+}
+function schoolKey(s){
+ return s.replace(/\b(?:elementary(?: school)?|e s|es)$/,'elementary')
+ .replace(/\b(?:middle school|m s|ms)$/,'middle')
+ .replace(/\b(?:high school|h s|hs)$/,'high')
+ .replace(/\b([a-z]) ([a-z]) (?=[a-z]{2})/g,'$1$2 ')
+}
+function schoolNames(){
+ const byId=new Map(jobs.map(j=>[jid(j),j])),edges=new Map()
+ function link(a,b){
+ if(!a||!b||a===b)return
+ for(const [from,to] of [[a,b],[b,a]]){
+ if(!edges.has(from))edges.set(from,new Set())
+ edges.get(from).add(to)
+ }
+ }
+ // Confirmed school names only. Keep grade levels and service types distinct.
+ for(const [a,b] of [
+ ['bkw','berne knox westerlo secondary school'],['destine prep','destine preparatory charter school'],
+ ['djshs','duanesburg jr sr high school'],['keane elementary','william c keane elementary school'],
+ ['mlk jr elementary','martin luther king jr elementary'],['myers middle school','stephen and harriet myers middle school'],
+ ['new lebanon','new lebanon jr sr high school'],['pieter b coeymans','pieter b coeymans elementary'],
+ ['william s hackett','william s hackett middle school'],['zoller elementary','jesse t zoller elementary school']
+ ])link(schoolKey(a),schoolKey(b))
+ for(const rules of [makeupRules,...Object.values(pairRules)]){
+ for(const [id,parent] of Object.entries(rules)){
+ const a=byId.get(id),b=byId.get(parent)
+ if(a&&b)link(schoolKey(makeupKey(a)),schoolKey(makeupKey(b)))
+ }
+ }
+ return s=>{
+ const key=schoolKey(s),options=edges.get(key)
+ if(options?.size!==1)return key
+ const other=[...options][0]
+ return edges.get(other)?.size===1?[key,other].sort()[0]:key
+ }
+}
+function scoreFilter(){
+ const selected=$('irmTerm').value
+ $('irmTerm').replaceChildren(new Option('All loaded jobs',''),...seasonNames.map(t=>new Option(t,t)))
+ if(seasonNames.includes(selected))$('irmTerm').value=selected
+ $('irmTerm').hidden=sample
+}
+function quickEntry(x){
+ const target=$('quickForm')
+ target.replaceChildren()
+ $('quickName').textContent=x.name
+ breakdown(target,x)
+ const draft={...x.edit}
+ function recalc(){
+ const a=calc({...x,edit:draft})
+ $('quickHint').textContent='Contribution '+show(a.total,cash)+' · IRM '+show(a.score,v=>v.toFixed(2))+(a.missing.length?' · Needs '+a.missing.join(', '):'')
+ }
+ for(const [k,title,t] of fields){
+ if(t==='text')continue
+ const label=cell(target,'label',title)
+ const control=Array.isArray(t)?cell(label,'select'):input(label,title,null,t??.01,['rolls','count'].includes(k)?1:0)
+ if(Array.isArray(t))control.replaceChildren(...t.map(v=>new Option(v||'Choose…',v)))
+ control.value=draft[k]??''
+ control.oninput=()=>{
+ if(control.value==='')delete draft[k]
+ else draft[k]=Array.isArray(t)?control.value:control.valueAsNumber
+ recalc()
+ }
+ }
+ recalc()
+ $('quickEdit').onsubmit=e=>{
+ e.preventDefault()
+ x.edit=draft
+ if(current===x){current=null;$('results').hidden=true}
+ $('quickEdit').hidden=true
+ dashboard();saveLocal()
+ }
+ $('quickEdit').hidden=false
+ $('quickEdit').scrollIntoView({block:'center'})
+}
+$('quickCancel').onclick=()=>$('quickEdit').hidden=true
+$('irmTerm').onchange=$('irmState').onchange=dashboard
+$('muOnly').onchange=makeupPanel
+// A saved event decision takes precedence over an unambiguous picture-day match.
+let owner=new Map(),directory=[],schoolLinks={},matched=new Map()
+function statusOf(id){
+ const school=matched.get(id)
+ if(school===null)return 'Ambiguous'
+ if(!school)return 'Unmatched'
+ return 'Matched'
+}
+function statusFilter(j){
+ const id=String(j.id),f=$('matchState').value
+ if(f==='No count')return !rollup.get(id)?.seen.size
+ if(f==='Manual override')return rows.some(r=>r.id===id&&r.edit.rolls!=null)
+ return !f||statusOf(id)===f
+}
+function recompute(){
+ const byLabel=new Map(),names=new Map(),ids=new Set(directory.map(s=>s.id))
+ for(const school of directory){
+  for(const name of [school.name,school.originalName].filter(Boolean)){
+   const label=normalizeJob({name})
+   names.set(label,names.has(label)&&names.get(label)!==school.id?null:school.id)
+  }
+ }
+ matched=new Map()
+ for(const j of jobs){
+  const id=String(j.id),chosen=schoolLinks[id]
+  const school=chosen===undefined?names.get(normalizeJob(j)):ids.has(chosen)?chosen:undefined
+  matched.set(id,school)
+  if(!school||makeupRules[id]||/\b(sports|senior[s]?|make[ -]?ups?|retakes?|headshots?)\b/i.test(j.name))continue
+  const key=termOf(j)+'|'+school
+  byLabel.set(key,byLabel.has(key)?null:id)
+ }
+ owner=new Map();rollup=new Map()
+ for(const v of visits){
+  const season=/^(Fall|Spring) Picture Day$/.exec(v.type)?.[1]
+  const guess=season&&v.schoolId?byLabel.get(season+' '+v.days[0].date.slice(0,4)+'|'+v.schoolId):null
+  const id=Object.hasOwn(assignments,v.id)?assignments[v.id]:guess
+  owner.set(v.id,id)
+  if(!id)continue
+  if(!rollup.has(id))rollup.set(id,{seen:new Set(),notes:[],review:false})
+  const item=rollup.get(id)
+  for(const day of v.days){
+   const crew=[]
+   for(const name of day.crew){
+    const key=JSON.stringify([v.schoolId||id,day.date,v.type,name])
+    if(item.seen.has(key)){item.review=true;continue}
+    item.seen.add(key);crew.push(name)
+   }
+   if(!crew.length)item.review=true
+   item.notes.push(day.date+' · '+v.type+' · '+(crew.join(', ')||'Check assignment')+' · '+crew.length)
+  }
+ }
+}
+function effective(x){return x.edit.rolls??(rollup.get(x.id)?.seen.size||null)}
+function describeRolls(x){
+ const a=rollup.get(x.id)
+ return (x.edit.rolls!=null?'Manual override · '+x.edit.rolls+' / ':'')+'Scheduler · '+(a?.seen.size||'No confirmed count')+(a?.review?' · Review duplicate or missing assignments':'')
+}
+function breakdown(parent,x){
+ const box=cell(parent,'details');cell(box,'summary',describeRolls(x))
+ for(const note of rollup.get(x.id)?.notes||[])cell(box,'div',note)
+ cell(box,'div','Use Rollouts to link events. Clear the override to use Scheduler.')
+}
+function renderVisits(){
+ const target=$('visitJob'),old=target.value
+ target.replaceChildren(...jobs.filter(j=>statusFilter(j)&&jobText(j).includes($('jobQuery').value.toLowerCase())).map(j=>new Option(j.name+' · '+j.id,j.id)))
+ if([...target.options].some(o=>o.value===old))target.value=old
+ visitDetails()
+}
+function visitDetails(){
+ const id=$('visitJob').value,box=$('visits'),q=$('visitQuery').value.trim().toLowerCase()
+ box.replaceChildren()
+ const picker=$('schoolLink')
+ picker.replaceChildren(new Option('Automatic match','auto'),new Option('Keep unlinked',''),...directory.map(s=>new Option(s.name,s.id)))
+ picker.disabled=!id
+ $('linkStatus').textContent=''
+ if(!id)return
+ picker.value=schoolLinks[id]??'auto'
+ const school=matched.get(id)
+ $('linkStatus').textContent=statusOf(id)+' · '+(directory.find(s=>s.id===school)?.name||'Select a school to confirm')+' · Individually linked events remain assigned until unlinked.'
+ breakdown(box,rows.find(x=>x.id===id)||{id,edit:{}})
+ const matches=visits.filter(v=>owner.get(v.id)===id||(!q&&school&&v.schoolId===school)||q&&[v.school,v.title,v.type,v.days[0].date].join(' ').toLowerCase().includes(q))
+ for(const v of matches){
+  const a=cell(box,'article'),linked=owner.get(v.id)
+  cell(a,'b',(v.school||v.title)+' · '+v.type)
+  for(const d of v.days)cell(a,'div',d.date+' · '+(d.crew.join(', ')||'No staff assigned'))
+  if(linked&&linked!==id){cell(a,'div','Linked to '+(jobs.find(j=>j.id===linked)?.name||linked)+'. Unlink there first.');continue}
+  cell(a,'button',linked===id?'Unlink event':'Link event').onclick=()=>{
+   assignments[v.id]=linked===id?'':id;recompute();visitDetails();saveLocal()
+  }
+ }
+}
+$('schoolLink').onchange=()=>{
+ const id=$('visitJob').value,value=$('schoolLink').value
+ if(value==='auto')delete schoolLinks[id];else schoolLinks[id]=value
+ recompute();visitDetails();saveLocal()
+}
+$('matchState').onchange=$('jobQuery').oninput=renderVisits
+$('visitJob').onchange=$('visitQuery').oninput=visitDetails
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='gpbi-staffing')return
+ visits=e.data.visits;directory=e.data.directory;recompute()
+ if(!$('rollouts').hidden)renderVisits()
+ if(!$('dash').hidden&&$('quickEdit').hidden)dashboard()
+ if(!$('analysis').hidden)renderAnalysis()
+})
+window.gpbiPending=()=>dirty||loading
+run(boot)
+</script></html>

@@ -8,7 +8,7 @@ import AuthStatus from './AuthStatus';
 import { createClient, hasSupabaseEnv } from '../lib/supabase/client';
 import { SCHEDULER_VERSION, SCHEDULER_LAST_UPDATED } from '../lib/schedulerVersion';
 
-const tabs = ['Overview', 'Calendar View', 'Mobile View', 'Carrie View', 'The Board', 'School List', 'Team Members', 'Admin'];
+const tabs = ['Overview', 'Calendar View', 'Mobile View', 'Carrie View', 'The Board', 'School List', 'Team Members', 'Business Intelligence', 'Admin'];
 const DEFAULT_WEEKLY_ROLLOUT_CAPACITY = 25;
 const MIN_WEEKLY_ROLLOUT_CAPACITY = 1;
 const MAX_WEEKLY_ROLLOUT_CAPACITY = 50;
@@ -1816,7 +1816,7 @@ function addMonths(key, delta) {
 function Header({ query, setQuery, activeTab, setActiveTab, visibleTabs = tabs }) {
   const mobileViewCompact = activeTab === 'Mobile View' || activeTab === 'Calendar View';
   const showMobileSearch = activeTab === 'Calendar View';
-  const primaryTabs = visibleTabs.filter(tab => tab !== 'Admin');
+  const primaryTabs = visibleTabs.filter(tab => tab !== 'Admin' && tab !== 'Business Intelligence');
   const showAdminTab = visibleTabs.includes('Admin');
   return (
     <header className={`relative z-20 border-b border-zinc-200/70 bg-[#F8FAF7]/95 shadow-[0_8px_24px_rgba(39,39,42,0.05)] backdrop-blur sm:sticky sm:top-0 sm:z-50 ${mobileViewCompact ? 'sm:py-0' : ''}`}>
@@ -1866,7 +1866,8 @@ function Header({ query, setQuery, activeTab, setActiveTab, visibleTabs = tabs }
                 ))}
               </div>
               {showAdminTab ? (
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-2">
+                  <button onClick={() => setActiveTab('Business Intelligence')} className={`rounded-2xl px-4 py-2 text-sm font-medium transition ${activeTab === 'Business Intelligence' ? 'bg-zinc-900 text-white shadow-soft' : 'bg-white/75 text-zinc-700 hover:bg-white'}`}>Business Intelligence</button>
                   <button onClick={() => setActiveTab('Admin')} className={`min-w-[96px] rounded-2xl px-3 py-2 text-sm font-medium transition ${activeTab === 'Admin' ? 'bg-zinc-900 text-white shadow-soft' : 'bg-white/75 text-zinc-700 hover:bg-white'}`}>
                     Admin
                   </button>
@@ -11856,14 +11857,14 @@ function SchedulerWorkspace({ approvedRole }) {
   const isAssistantUser = normalizedCurrentUserRole === 'assistant';
   const canEditScheduler = isAdminUser || normalizedCurrentUserRole === 'photographer';
   const visibleTabs = useMemo(() => tabs.filter(tab => {
-    if (tab === 'Admin') return isAdminUser;
+    if (tab === 'Admin' || tab === 'Business Intelligence') return isAdminUser;
     if (tab === 'Team Members') return Boolean(authEmail) && !isAssistantUser;
     if (tab === 'Schedule Live!') return !isAssistantUser;
     return true;
   }), [authEmail, isAdminUser, isAssistantUser]);
 
   useEffect(() => {
-    if ((!isAdminUser && activeTab === 'Admin') || (!authEmail && activeTab === 'Team Members') || (isAssistantUser && ['Team Members', 'Schedule Live!'].includes(activeTab))) setActiveTab('Calendar View');
+    if ((!isAdminUser && ['Admin','Business Intelligence'].includes(activeTab)) || (!authEmail && activeTab === 'Team Members') || (isAssistantUser && ['Team Members', 'Schedule Live!'].includes(activeTab))) setActiveTab('Calendar View');
   }, [authEmail, isAdminUser, isAssistantUser, activeTab]);
 
   const overviewPeriodEvents = useMemo(() => {
@@ -11971,6 +11972,7 @@ function SchedulerWorkspace({ approvedRole }) {
           ) : <PostProductionBoard events={allEvents} authEmail={authEmail} canEdit={canEditScheduler} isAdmin={isAdminUser} onViewEvent={setSelected} />)}
           {activeTab === 'School List' && <SchoolPages query={query} onClickEvent={setSelected} events={allEvents} selectedName={selectedSchoolName} setSelectedName={setSelectedSchoolName} schools={schools} setSchools={setSchools} reloadSchools={loadSchoolsFromSupabase} schoolsMessage={schoolsMessage} authEmail={authEmail} photographers={photographers} canEditSchools={canEditScheduler} canMergeSchools={isAdminUser} canEditAcquisitions={canEditScheduler} canRemoveAcquisitions={isAdminUser} />}
           {activeTab === 'Team Members' && authEmail && !isAssistantUser && <TeamMembers photographers={photographers} assistants={assistants} staffMembers={staffMembers} setPhotographers={setPhotographers} setAssistants={setAssistants} reloadTeamMembers={loadTeamMembersFromSupabase} teamMembersMessage={teamMembersMessage} />}
+          {activeTab === 'Business Intelligence' && isAdminUser && <BusinessIntelligence key={authEmail} events={allEvents} schools={schools} />}
           {activeTab === 'Admin' && isAdminUser && <AdminPage events={allEvents} schools={schools} photographers={photographers} assistants={assistants} staffMembers={staffMembers} eventsMessage={eventsMessage} schoolsMessage={schoolsMessage} reloadEvents={loadEventsFromSupabase} reloadSchools={loadSchoolsFromSupabase} reloadTeamMembers={loadTeamMembersFromSupabase} authEmail={authEmail} rolloutCapacityOverrides={rolloutCapacityOverrides} setRolloutCapacityOverrides={setRolloutCapacityOverrides} />}
         </section>
         <section className="hidden gap-4 md:grid md:grid-cols-3">
@@ -11987,4 +11989,37 @@ function SchedulerWorkspace({ approvedRole }) {
       {canEditScheduler && duplicatingEvent && <AddEventModal photographers={photographers} assistants={assistants} events={allEvents} schools={schools} onClose={() => setDuplicatingEvent(null)} onSave={async (event) => { const saved = await handleScheduleEvent(event); if (saved) setDuplicatingEvent(null); return saved; }} defaultDate={duplicatingEvent.date || selectedDate} sourceLabel="Duplicate Event" initialEvent={duplicatingEvent} authEmail={authEmail} canEditNotes={isAdminUser} />}
     </main>
   );
+}
+
+// Reuse the same current staffing resolution as Schedule Live. Send no school contacts or notes.
+function BusinessIntelligence({events, schools}) {
+  const frame = useRef(null);
+  const publish = () => {
+    const directory = schools.filter(s=>s.id && s.active!==false && !s.mergedInto).map(s=>({id:String(s.id),name:s.name,originalName:s.originalName}));
+    const names = new Map(directory.map(s => [s.id,s.name]));
+    const redirects = new Map(schools.filter(s=>s.mergedInto).map(s=>[String(s.id),String(s.mergedInto)]));
+    const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date());
+    const visits = events.filter(e => e.id && isRolloutEvent(e) && e.status !== SCHEDULE_LIVE_HOLD_STATUS &&
+      e.type !== 'Rain Date' && !/\b(cancelled|canceled|hold|postponed)\b/i.test([e.title,e.status].join(' ')))
+      .map(e => {
+        const schoolId = redirects.get(String(e.schoolId)) || String(e.schoolId || '');
+        return {id:String(e.id), schoolId, school:names.get(schoolId)||'', title:e.title, type:e.type,
+        days:getEventDateKeys(e).filter(date=>date<=today).map(date=>({date,crew:getScheduleLivePhotographersForDate(e,date)}))
+      };}).filter(v=>v.days.length);
+    frame.current?.contentWindow?.postMessage({type:'gpbi-staffing',visits,directory},location.origin);
+  };
+  useEffect(()=>{publish()},[events,schools]);
+  useEffect(()=>{
+    function checkNavigation(event) {
+      if (!event.target.closest('button,a')) return;
+      if (frame.current?.contentWindow?.gpbiPending?.() && !window.confirm('GPBI has unsaved changes or an active refresh. Leave anyway?')) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+    }
+    document.addEventListener('click',checkNavigation,true);
+    return ()=>document.removeEventListener('click',checkNavigation,true);
+  },[]);
+  return <iframe ref={frame} onLoad={publish} title="Business Intelligence" src="/api/gpbi"
+    className="block w-full rounded-3xl border-0" style={{height:'calc(100dvh - 195px)',minHeight:480}} />;
 }
