@@ -8,7 +8,7 @@ nav{flex-wrap:wrap}
 #reportPane td{background:white}
 #reportPane tr:nth-child(even) td{background:#f4f8f5}
 #reportPane tr:hover td{background:#e6f3ed}
-#reportPane td:first-child,#reportPane th:first-child{position:sticky;left:0;text-align:left;max-width:min(245px,44vw);white-space:normal;overflow-wrap:anywhere}
+#reportPane td:first-child,#reportPane th:first-child{position:sticky;left:0;text-align:left;width:clamp(152px,24vw,288px);min-width:clamp(152px,24vw,288px);white-space:normal;overflow-wrap:break-word}
 #reportPane td button{background:none;color:#096047;text-align:left;padding:0;font-size:13px;overflow-wrap:anywhere}
 #reportPane th,#reportPane tfoot td{position:sticky;top:0;background:#dceee4;font-weight:700;z-index:2}
 #reportPane tfoot td{bottom:0;top:auto}
@@ -55,6 +55,24 @@ label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
 #cacheInfo:not(:empty){padding:8px 12px;background:#DDE8D2;border-radius:14px}
 #workspace>.row{margin:12px 0;gap:8px}#mode{margin-right:auto}
 @media(max-width:650px){section,article{padding:12px}nav button{flex:auto;font-size:12px}header small{display:none}h1{font-size:23px}.row>label{flex-basis:100%}}
+
+/* Keep the pinned labels compact even when the numeric columns need to scroll. */
+#reportPane{isolation:isolate;scroll-padding-top:48px;scroll-padding-bottom:44px}
+#reportPane th:first-child,#reportPane tfoot td:first-child{white-space:nowrap}
+#reportPane th button{white-space:nowrap;width:auto;max-width:none}
+#reportPane tbody td:first-child{z-index:1;border-right:1px solid #dce6df}
+#reportPane tbody td:first-child button{max-width:100%;white-space:normal;overflow-wrap:break-word;vertical-align:middle}
+#reportPane .refreshOne{margin:0 0 0 7px}
+#analysis>.row:first-of-type{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:end;gap:10px}
+#analysis>.row:first-of-type :is(input,select){display:block;width:100%;margin:4px 0 0}
+#analysis .reportActions{gap:8px;margin:12px 0 18px}
+@media(max-width:760px){
+ #analysis>.row:first-of-type{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #analysis>.row:first-of-type label{min-width:0}
+ #analysis>.row:first-of-type label:nth-child(2){grid-column:1/-1;grid-row:2}
+ #analysis .reportActions button{font-size:13px;padding:9px}
+}
+@media(max-width:480px){#analysis>.row:first-of-type{grid-template-columns:1fr}}
 </style>
 <header><div><b>Business Intelligence</b><small>GOTPHOTO · ADMIN</small></div></header><main><div id=message role=status></div>
 <div id=login hidden></div><div id=cacheInfo role=status></div>
@@ -73,7 +91,7 @@ label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
 <label>Season<select id=term></select></label>
 <label>School, job or ID<input type=search id=findJob placeholder="Search jobs"></label>
 <label>Show<select id=scopeJobs><option>All matching jobs</option><option>Loaded only</option></select></label>
-<button id=syncJobs></button><button id=missingJobs class=alt>Refresh missing</button><button id=resumeJobs hidden></button><button class=alt id=exportJobs>Export loaded CSV</button><button id=pdfJobs>Export PDF</button><button class=alt id=saveAnalysis>Save session</button></div>
+</div><div class="row reportActions"><button id=syncJobs></button><button id=missingJobs class=alt>Refresh missing</button><button id=resumeJobs hidden></button><button class=alt id=exportJobs>Export loaded CSV</button><button id=pdfJobs>Export PDF</button><button class=alt id=saveAnalysis>Save session</button></div>
 <details id=extraPanel hidden><summary>Add a GP job to this season</summary>
 <p>Search across all seasons. Adding a job leaves its GotPhoto name unchanged. These additions save automatically in Scheduler.</p>
 <div class=row><input id=extraSearch type=search placeholder="Search all GP jobs" aria-label="Search all GP jobs"><select id=extraJob aria-label="Job to add"></select><button id=extraAdd>Add to season</button></div><div id=extraList></div></details>
