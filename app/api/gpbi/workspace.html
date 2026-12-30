@@ -97,6 +97,7 @@ label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
 #progressBox.done{position:static;padding:6px;font-size:13px}
 #progressBox.done strong{font-size:14px}
 #progressBox.done progress{display:none}
+#rollGrid small.issue{max-width:165px;white-space:normal;margin:3px 0 0 auto}
 </style>
 <header><div><b>Business Intelligence</b><small>GOTPHOTO · ADMIN</small></div></header><main><div id=message role=status></div>
 <div id=login hidden></div><div id=cacheInfo role=status></div>
@@ -104,7 +105,7 @@ label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
 <div hidden id=workspace><div class=row><b id=mode></b><button class=alt id=exit>Reload saved</button><button id=discover>Sync job list</button></div>
 <nav><button data-tab="explore">Job Explorer</button><button id=ovNav data-tab="overview">Season Overview</button><button id=analysisNav data-tab="analysis">School Analysis</button><button data-tab="historyView" id="historyNav">Saved Seasons &amp; Comparisons</button><button data-tab="dash">IRM Dashboard</button><button data-tab="settings">IRM Settings</button><button data-tab="rollouts">Rollouts</button></nav>
 <section id=rollouts hidden><h2>Photographer rollouts</h2>
-<p>Each photographer counts once per school, service and day. Senior classes use the prior year. Makeup Days count toward one compatible program within 120 days. Confirm exceptions below.</p>
+<p>Each photographer counts once per school, service and day. Includes studio-assigned schools and season-specific sports. Senior classes use the prior year. Makeup Days count toward one compatible program within 120 days. Confirm exceptions below.</p>
 <div class="row rollFilters"><label>Season<select id=rollSeason></select></label><label>Show jobs<select id=matchState><option value="">All jobs</option><option>Needs review</option><option>Matched</option><option>Ambiguous</option><option>Unmatched</option><option>No count</option><option>Manual override</option></select></label><label>Find a job<input id=jobQuery type=search placeholder="School, job or ID"></label></div>
 <div class=grid id=rollStats></div><p id=rollInfo></p>
 <div class=scroll id=rollGrid><table aria-label="Rollouts by job"><thead><tr><th>School / job</th><th>Main</th><th>Makeup</th><th>Total</th><th>Expense</th><th>Status</th></tr></thead><tbody id=rollRows></tbody></table></div>
@@ -1215,7 +1216,72 @@ function flag(id,msg){
  if(!problems.has(id))problems.set(id,new Set())
  problems.get(id).add(msg)
 }
+// Match full names first. Keep campus names and grade levels unless a known alias says otherwise.
+function rollLabel(name){
+ const label=normalizeJob({name:name.replace(/\s*\([^()]*\bschool district\)\s*$/i,'').replace(/\s*\((?:BKW|LCS|SMS|LCA|sub of Infinite Care Childcare)\)$/i,'')})
+ return schoolKey(label.replace(/\bave\b/g,'avenue').replace(/\belem\b/g,'elementary').replace(/\b(?:jr sr high school|middle high school|ms hs|jr sr)$/, 'ms hs').replace(/\s+inc$/,''))
+}
+const rollAliases=new Map([
+ ['achievements kid s express','kid s express maplewood achievements'],
+ ['kid s express','kid s express maplewood achievements'],
+ ['berne knox westerlo secondary school','berne knox westerlo high school'],
+ ['calvary methodist preschool','calvary methodist'],
+ ['clifton kindercare','kindercare clifton park'],
+ ['destine preparatory charter school','destine prep charter school'],
+ ['francis l stevens elementary school','stevens elementary'],
+ ['gardner dickinson school','gardner dickinson elementary school'],
+ ['green tech high charter school','green tech charter middle high school'],
+ ['infinite care childcare','infinite care all locations'],
+ ['kira s kids corner daycare','kira s corner'],
+ ['lincoln elementary school','lincoln elementary community school'],
+ ['little achievers child care','little achievers'],
+ ['little journeys daycare','little journeys'],
+ ['little scholars learning center','little scholars'],
+ ['maple leaf childcare halfmoon','maple leaf halfmoon'],
+ ['maple leaf childcare malta so','maple leaf malta south'],
+ ['maple leaf childcare burnt hills glenville','maple leaf burnt hills'],
+ ['maywood academy','maywood academy boces'],
+ ['mother teresa academy','mother theresa academy'],
+ ['saint madeleine sophie school','saint madeleine sophie'],
+ ['shenendehowa united methodist preschool','shen united methodist pk'],
+ ['the goddard school','the goddard school of albany'],
+ ['the sara marie school','sara marie school'],
+ ['tiny town of latham nursery','tiny town of latham'],
+ ['troy public school 14','troy school 14'],
+ ['tsl daycare guilderland','tsl guilderland'],
+ ['tsl east greenbush daycare','tsl east greenbush'],
+ ['tsl kid s crew troy','tsl troy'],
+ ['tsl niskayuna upk','tsl niskayuna'],
+ ['tsl niskayuna upk at scotia','tsl niskayuna upk scotia'],
+ ['tsl scotia','tsl niskayuna upk scotia'],
+ ['tsl bethlehem 333 upk','tsl bethlehem 333'],
+ ['tsl sacred heart upk','tsl sacred heart'],
+ ['tsl rotterdam supercenter','tsl rotterdam'],
+ ['widdle ones childcare','widdle ones'],
+ ['wildwood school','wildwood'],
+ ['blessed sacrament school','blessed sacrament'],
+ ['rotterdam youth soccer','rotterdam united youth soccer']
+].map(([a,b])=>[rollLabel(a),rollLabel(b)]))
+const seniorAliases=new Map([
+ ['berne knox westerlo','bkw seniors'],['hoosic valley','hoosic seniors'],
+ ['waterford halfmoon','waterford seniors']
+])
+function sportsKey(label){
+ return label.replace(/\b(?:fall|winter|spring|summer|sports|media day|photos|portraits|20\d\d|\d\d)\b/g,' ').replace(/\s+/g,' ').trim().replace(/ (?:high school|high|hs)$/,'').replace(/^aa$/,'albany academy')
+}
+function makeupVisit(v){
+ return v.type==='Makeup Day'||(/^(Studio Assigned Schools|Seniors)/.test(v.type)&&/\b(?:make[ -]?ups?|retakes?)\b/i.test(v.title||''))
+}
+let visitSchool=new Map()
 function recompute(){
+ const compact=new Map(),sportJobs=new Map(),siteJobs=new Map()
+ function findSchool(name){
+  if(exact.has(name))return exact.get(name)
+  const key=rollLabel(name)
+  if(compact.has(key))return compact.get(key)
+  if(rollAliases.has(key))return compact.get(rollAliases.get(key))
+  return aliases.get(resolve(key))
+ }
  const resolve=schoolNames(),exact=new Map(),aliases=new Map(),confirmed=new Map(),byProgram=new Map()
  const ids=new Set(directory.map(s=>s.id))
  function index(map,key,value){
@@ -1225,7 +1291,9 @@ function recompute(){
   for(const name of [school.name,school.originalName].filter(Boolean)){
    const label=normalizeJob({name})
    index(exact,label,school.id)
-   index(aliases,resolve(label),school.id)
+   const key=rollLabel(name)
+   index(compact,key,school.id)
+   index(aliases,resolve(key),school.id)
   }
  }
  for(const j of jobs){
@@ -1236,6 +1304,21 @@ function recompute(){
  for(const j of jobs){
   const id=jid(j),chosen=schoolLinks[id],key=serviceKey(j)
   const label=normalizeJob(j).replace(/\bclass of 20\d\d\b/g,'').replace(/\s+/g,' ').trim()
+  const sport=/\bsports\b/.test(label)||label==='rotterdam youth soccer'
+  const sportKey=sportsKey(label)
+  const site=/^capital region boces (albany cte|albany extension|schoharie)$/.exec(label)?.[1]
+  const youth=label==='colonie youth center prek'
+  const family=/^atrea (?:elc )?family photo day 20\d\d$/.test(label)
+  if(youth&&chosen!=='')index(siteJobs,termOf(j)+'|colonie youth',id)
+  if(chosen!==''&&(site||family))index(siteJobs,site?termOf(j)+'|'+site:'family|'+label.slice(-4),id)
+  if(sport&&chosen!==''&&/^(Fall|Winter|Spring|Summer) 20\d\d$/.test(termOf(j))){
+   const bucket=termOf(j)+'|'+sportKey
+   if(sportJobs.has(bucket)){
+    flag(sportJobs.get(bucket),'Multiple sports jobs for the same season')
+    flag(id,'Multiple sports jobs for the same season')
+   }
+   index(sportJobs,bucket,id)
+  }
   let school,reason
   if(chosen!==undefined){
    school=ids.has(chosen)?chosen:undefined
@@ -1245,17 +1328,19 @@ function recompute(){
   }else{
    const base=label.replace(/\bseniors?$/,'').trim()
    const senior=base.replace(/\b(?:high school|high|hs)$/,'').trim()+' seniors'
-   const options=seniorJob(j)?[label,senior,base]:[label]
-   const matches=new Set()
-   for(const name of options.filter(Boolean)){
-    const value=exact.has(name)?exact.get(name):aliases.get(resolve(name))
-    if(value!==undefined)matches.add(value)
-   }
-   school=matches.size>1?null:[...matches][0]
+   if(seniorJob(j)){
+    const preferred=seniorAliases.get(base)||senior
+    school=findSchool(preferred)
+    if(school===undefined)school=findSchool(base)
+   }else if(site||family){
+    school=findSchool(site?'boces capital region':'atrea early learning center')
+   }else if(sport){
+    school=findSchool(label==='rotterdam youth soccer'?label:sportKey)
+   }else school=findSchool(label)
    reason=school?'Automatic school match':'Choose a Scheduler school'
   }
   matched.set(id,school);reasons.set(id,reason)
-  if(!school||makeupRules[id]||/\b(sports|make[ -]?ups?|retakes?|headshots?|prom|graduation|cap and gown)\b/i.test(j.name))continue
+  if(!school||sport||site||family||youth||makeupRules[id]||/\b(faculty|staff|family|make[ -]?ups?|retakes?|headshots?|prom|graduation|cap and gown)\b/i.test(j.name))continue
   const term=rollTerm(j)
   const program=seniorJob(j)?'Seniors '+term.slice(-4):term
   const keyProgram=program+'|'+school
@@ -1267,22 +1352,65 @@ function recompute(){
  }
  owner=new Map();rollup=new Map()
  const primary=new Map(),staffed=[]
+ visitSchool=new Map()
  for(const v of visits){
-  const sid=v.schoolId||exact.get(normalizeJob({name:v.school||''}))
+  let sid=v.schoolId||findSchool(normalizeJob({name:v.school||''}))
+  if(!v.schoolId&&!v.school&&/^new childtime halfmoon\b/i.test(v.title||''))sid=findSchool('childtime preschool halfmoon')
+  visitSchool.set(v.id,sid)
+  const date=v.days[0].date,year=date.slice(0,4),month=Number(date.slice(5,7)),title=v.title||''
   const season=/^(Fall|Spring) Picture Day$/.exec(v.type)?.[1]
-  const program=season|| (v.type==='Seniors'?'Seniors':'')
-  const guess=program&&sid?byProgram.get(program+' '+v.days[0].date.slice(0,4)+'|'+sid):null
-  const id=Object.hasOwn(assignments,v.id)?assignments[v.id]:guess
+  const sas=v.type==='Studio Assigned Schools (SAS)'
+  const program=season||(v.type==='Seniors'?'Seniors':sas?(month>=8?'Fall':month<=6?'Spring':''):'')
+  const manual=Object.hasOwn(assignments,v.id)
+  let guess=program&&sid&&!makeupVisit(v)?byProgram.get(program+' '+year+'|'+sid):null
+  const campus=/^capital region boces (albany cte|albany extension|schoharie)\b/i.exec(title)?.[1].toLowerCase()
+  const family=v.type==='Family Photos'&&/^atrea (?:elc )?family photo day\b/i.test(title)
+  if(!manual&&sas&&/^colonie youth (?:ctr|center) upk\b/i.test(title)&&sid&&ids.has(sid)){
+   const candidate=siteJobs.get(program+' '+year+'|colonie youth')
+   if(candidate&&(!Object.hasOwn(schoolLinks,candidate)||matched.get(candidate)===sid)){
+    guess=candidate;matched.set(candidate,sid);reasons.set(candidate,'Colonie Youth UPK event title')
+   }
+  }
+  if(!manual&&(campus||family)){
+   const candidate=siteJobs.get(family?'family|'+year:(month>=8?'Fall ':'Spring ')+year+'|'+campus)
+   const school=matched.get(candidate)
+   if(candidate&&school&&(!sid||sid===school)){
+    guess=candidate;sid=school;visitSchool.set(v.id,sid)
+   }
+  }
+  if(!manual&&guess){
+   if(/^possible\b/i.test(title)||/\b(rain date|pep rally|staff group|commencement|homecoming|senior night|senior tea|prom|class picture redos|new student)\b/i.test(title)||
+      (program==='Seniors'&&title&&!/\bseniors?\b/i.test(title))){
+    flag(guess,'Confirm excluded visit on '+date+' · '+title);guess=null
+   }else if(/\b(staff|senior make[ -]?ups?)\b/i.test(title))flag(guess,'Check shared visit on '+date)
+  }
+  if(!manual&&v.type==='Sports'){
+   const m=title.match(/^(.+?)\s+(Fall|Spring|Winter|Summer)\s+Sports\b/i)
+   const special=/^Rotterdam Youth Soccer$/i.test(title.trim())
+   if(m||special){
+    const term=special?'Fall':m[2][0].toUpperCase()+m[2].slice(1).toLowerCase()
+    const key=special?'rotterdam youth soccer':sportsKey(normalizeJob({name:m[1]}))
+    const candidate=sportJobs.get(term+' '+(term==='Winter'&&month<=3?Number(year)-1:year)+'|'+key)
+    if(candidate&&sid&&ids.has(sid)&&matched.get(candidate)!==null){
+     const existing=matched.get(candidate)
+     if(existing&&existing!==sid)flag(candidate,'Check sports school for '+date)
+     else if(!Object.hasOwn(schoolLinks,candidate)||existing===sid){
+      guess=candidate;matched.set(candidate,sid);reasons.set(candidate,'Sports title and season')
+     }
+    }
+   }
+  }
+  const id=manual?assignments[v.id]:guess
   owner.set(v.id,id)
   staffed.push({v,sid})
-  if(id&&program&&sid)for(const day of v.days)primary.set(id+'|'+day.date,{sid,id,date:day.date,program})
+  if(id&&program&&sid&&!campus&&!makeupVisit(v))for(const day of v.days)primary.set(id+'|'+day.date,{sid,id,date:day.date,program})
  }
  // A return visit needs a single compatible program with a preceding shoot.
  for(const {v,sid} of staffed){
-  if(!sid||v.type!=='Makeup Day'||Object.hasOwn(assignments,v.id))continue
+  if(!sid||!makeupVisit(v)||owner.get(v.id)||Object.hasOwn(assignments,v.id))continue
   const title=v.title||'',date=v.days[0].date
-  if(/\b(sports|team|headshots?|prom)\b/i.test(title))continue
-  const hint=/\bseniors?\b/i.test(title)?'Seniors':/\bfall\b/i.test(title)?'Fall':/\bspring\b/i.test(title)?'Spring':''
+  if(/^(possible|tentative)\b/i.test(title)||/\b(sports|team photos?|headshots?|prom)\b/i.test(title))continue
+  const hint=v.type==='Seniors'||/\bseniors?\b/i.test(title)?'Seniors':/\bfall\b/i.test(title)?'Fall':/\bspring\b/i.test(title)?'Spring':''
   const candidates=new Set()
   for(const p of primary.values()){
    const days=(Date.parse(date)-Date.parse(p.date))/86400000
@@ -1300,18 +1428,19 @@ function recompute(){
  for(const {v,sid} of staffed){
   const id=owner.get(v.id)
   if(!id)continue
+  if(!Object.hasOwn(assignments,v.id)&&v.type==='Seniors'&&/\b(last chance|staff)\b/i.test(v.title||''))flag(id,'Verify class year or shared staffing on '+v.days[0].date)
   if(sid&&matched.get(id)&&sid!==matched.get(id))flag(id,'Check manually linked school')
   if(!rollup.has(id))rollup.set(id,{seen:new Set(),notes:[],review:false,main:0,makeup:0})
   const item=rollup.get(id)
   for(const day of v.days){
    const crew=[]
    for(const name of day.crew){
-    const key=JSON.stringify([sid||id,day.date,v.type,name])
+    const key=JSON.stringify([sid||id,day.date,makeupVisit(v)?"Makeup Day":v.type,name])
     if(item.seen.has(key)){item.review=true;flag(id,'Duplicate assignment on '+day.date);continue}
     item.seen.add(key);crew.push(name)
    }
    if(!day.crew.length){item.review=true;flag(id,'Missing staffing on '+day.date)}
-   item[v.type==='Makeup Day'?'makeup':'main']+=crew.length
+   item[makeupVisit(v)?'makeup':'main']+=crew.length
    item.notes.push(day.date+' · '+v.type+' · '+(crew.join(', ')||'Check assignment')+' · '+crew.length)
   }
  }
@@ -1343,10 +1472,10 @@ function renderVisits(){
  const shown=list.filter(j=>statusFilter(j)&&jobText(j).includes($('jobQuery').value.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name))
  const body=$('rollRows'),target=$('visitJob'),old=target.value
  body.replaceChildren()
- let total=0,review=0,known=0,manual=0
+ let total=0,review=0,known=0,manual=0,provisional=0
  for(const j of shown){
   const id=jid(j),a=rollup.get(id),x=source.get(id)||{id,edit:{}},n=effective(x),state=rollState(id)
-  if(n!=null){total+=n;known++}
+  if(n!=null){total+=n;known++;if(state!=='Matched'&&x.edit.rolls==null)provisional+=n}
   if(state!=='Matched')review++
   if(x.edit.rolls!=null)manual++
   const tr=cell(body,'tr'),name=cell(tr,'td'),b=cell(name,'button',j.name)
@@ -1358,11 +1487,12 @@ function renderVisits(){
   for(const v of [a?.main||'—',a?.makeup||'—',n??'—',n==null?'—':cash(n*cfg.rollcost)])cell(tr,'td',v)
   const status=cell(tr,'td')
   cell(status,'span',state).className=state==='Matched'?'ready':'check'
+  if(problems.has(id))cell(status,'small',[...problems.get(id)][0].split(' on ')[0].split('.')[0]).className='issue'
   if(x.edit.rolls!=null)cell(status,'small','Override')
  }
  if(!shown.length)cell(cell(body,'tr'),'td','No jobs match these filters.').colSpan=6
  cards('rollStats',[['Jobs shown',shown.length+' / '+list.length],['Needs review',review],['Rollouts',total],['Estimated expense',total*cfg.rollcost,cash]])
- $('rollInfo').textContent=known+' jobs with counts · '+manual+' overrides · '+cash(cfg.rollcost)+' per rollout. Totals include available counts only. Select a job to check dates and photographers.'
+ $('rollInfo').textContent=known+' jobs with counts · '+manual+' overrides · '+cash(cfg.rollcost)+' per rollout. '+provisional+' rollouts in this total still need review. Select a job for details.'
  target.replaceChildren(new Option('Select a job',''),...shown.map(j=>new Option(j.name+' · '+j.id,j.id)))
  target.value=shown.some(j=>jid(j)===old)?old:''
  visitDetails()
@@ -1402,13 +1532,18 @@ function visitDetails(){
  picker.value=schoolLinks[id]??'auto'
  const school=matched.get(id)
  $('linkStatus').textContent=reasons.get(id)+' · '+(directory.find(s=>s.id===school)?.name||'Select a school to confirm')+' · Individually linked events remain assigned until unlinked.'
+ if(!rollup.get(id)?.seen.size){
+  const note=school?'No counted staffing. Check eligible dates, assigned photographers and service below.':'No unique school link. Select a school or search for the specific event.'
+  cell(box,'p',note)
+ }
  drawOverride(id,box)
  const schoolName=directory.find(s=>s.id===school)?.name
- const matches=visits.filter(v=>owner.get(v.id)===id||(!q&&school&&(v.schoolId===school||(!v.schoolId&&v.school&&v.school===schoolName)))||q&&[v.school,v.title,v.type,v.days[0].date].join(' ').toLowerCase().includes(q))
+ const matches=visits.filter(v=>owner.get(v.id)===id||(!q&&school&&(visitSchool.get(v.id)===school||(!v.schoolId&&v.school&&v.school===schoolName)))||q&&[v.school,v.title,v.type,v.days[0].date].join(' ').toLowerCase().includes(q))
  matches.sort((a,b)=>Number(owner.get(b.id)===id)-Number(owner.get(a.id)===id)||a.days[0].date.localeCompare(b.days[0].date))
  for(const v of matches){
   const a=cell(box,'article'),linked=owner.get(v.id)
   cell(a,'b',(linked===id?'Included · ':'')+(v.school||v.title)+' · '+v.type)
+  if(v.title&&v.title!==v.school)cell(a,'div',v.title)
   for(const d of v.days)cell(a,'div',d.date+' · '+(d.crew.join(', ')||'No staff assigned'))
   if(linked&&linked!==id){cell(a,'div','Linked to '+(jobs.find(j=>j.id===linked)?.name||linked)+'. Unlink there first.');continue}
   cell(a,'button',linked===id?'Unlink event':'Link event').onclick=()=>{

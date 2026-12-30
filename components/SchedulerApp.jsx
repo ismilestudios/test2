@@ -11997,7 +11997,13 @@ function BusinessIntelligence({events, schools}) {
   const publish = () => {
     const directory = schools.filter(s=>s.id && s.active!==false && !s.mergedInto).map(s=>({id:String(s.id),name:s.name,originalName:s.originalName}));
     const names = new Map(directory.map(s => [s.id,s.name]));
-    const redirects = new Map(schools.filter(s=>s.mergedInto).map(s=>[String(s.id),String(s.mergedInto)]));
+    // Legacy merges store the destination's original name. Only follow a unique active destination.
+    const redirects = new Map();
+    for (const source of schools.filter(s=>s.mergedInto)) {
+      const target = String(source.mergedInto);
+      const candidates = directory.filter(s=>s.id===target || s.originalName===target || s.name===target);
+      if (candidates.length===1) redirects.set(String(source.id),candidates[0].id);
+    }
     const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date());
     const visits = events.filter(e => e.id && isRolloutEvent(e) && e.status !== SCHEDULE_LIVE_HOLD_STATUS &&
       e.type !== 'Rain Date' && !/\b(cancelled|canceled|hold|postponed)\b/i.test([e.title,e.status].join(' ')))
