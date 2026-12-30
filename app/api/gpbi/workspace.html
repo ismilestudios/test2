@@ -73,6 +73,30 @@ label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
  #analysis .reportActions button{font-size:13px;padding:9px}
 }
 @media(max-width:480px){#analysis>.row:first-of-type{grid-template-columns:1fr}}
+
+#rollGrid{max-height:52vh;border:1px solid #dce6df;border-radius:16px}
+#rollGrid table{border-collapse:separate;border-spacing:0;font-size:13px}
+#rollGrid th{position:sticky;top:0;background:#dde8d2;z-index:2}
+#rollGrid th:first-child{left:0;z-index:3}
+#rollGrid tr>:first-child{min-width:clamp(155px,30vw,380px);white-space:normal}
+#rollGrid td:first-child button{display:block;color:#365337;background:none;padding:2px 0;text-align:left;white-space:normal;max-width:100%;overflow-wrap:break-word}
+#rollGrid tr:hover td{background:#f3f5f2}
+#rollGrid small{display:block;color:#656960;letter-spacing:0;font-weight:400}
+#rollGrid .ready,#rollGrid .check{display:inline-block;border-radius:12px;padding:3px 9px;background:#e2efdb;color:#385331}
+#rollGrid .check{background:#fff1cc;color:#774610}
+#rollGrid td:nth-child(4){font-weight:750}
+#rollEditor{padding:18px 0;scroll-margin-top:8px}
+#rollEditor h2{margin:14px 0}
+#rollEditor details{padding:12px;background:#f3f5f2;border-radius:14px;margin-bottom:14px}
+#rollouts label{min-width:min(200px,100%)}
+#rollouts select,#rollouts input{display:block;width:100%;margin:5px 0 12px}
+#rollouts .rollFilters{align-items:flex-end}
+#rollStats{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr))}
+#rollStats article{margin:0;padding:14px}
+#rollInfo{margin:12px 0}
+#progressBox.done{position:static;padding:6px;font-size:13px}
+#progressBox.done strong{font-size:14px}
+#progressBox.done progress{display:none}
 </style>
 <header><div><b>Business Intelligence</b><small>GOTPHOTO · ADMIN</small></div></header><main><div id=message role=status></div>
 <div id=login hidden></div><div id=cacheInfo role=status></div>
@@ -80,10 +104,13 @@ label{min-width:0}summary{cursor:pointer;font-weight:650;color:#435637}
 <div hidden id=workspace><div class=row><b id=mode></b><button class=alt id=exit>Reload saved</button><button id=discover>Sync job list</button></div>
 <nav><button data-tab="explore">Job Explorer</button><button id=ovNav data-tab="overview">Season Overview</button><button id=analysisNav data-tab="analysis">School Analysis</button><button data-tab="historyView" id="historyNav">Saved Seasons &amp; Comparisons</button><button data-tab="dash">IRM Dashboard</button><button data-tab="settings">IRM Settings</button><button data-tab="rollouts">Rollouts</button></nav>
 <section id=rollouts hidden><h2>Photographer rollouts</h2>
-<p>Exact Fall and Spring picture-day matches use Scheduler assignments through today. Check the dates and link any Makeup Days, senior sessions or other visits below. Each event belongs to one job. Rain dates and holds are excluded. For exceptions, use the IRM Dashboard override.</p>
-<div class=row><label>Show jobs<select id=matchState><option value="">All jobs</option><option>Matched</option><option>Ambiguous</option><option>Unmatched</option><option>No count</option><option>Manual override</option></select></label><label>Find a job<input id=jobQuery type=search></label><label>GotPhoto job<select id=visitJob></select></label></div>
+<p>Each photographer counts once per school, service and day. Senior classes use the prior year. Makeup Days count toward one compatible program within 120 days. Confirm exceptions below.</p>
+<div class="row rollFilters"><label>Season<select id=rollSeason></select></label><label>Show jobs<select id=matchState><option value="">All jobs</option><option>Needs review</option><option>Matched</option><option>Ambiguous</option><option>Unmatched</option><option>No count</option><option>Manual override</option></select></label><label>Find a job<input id=jobQuery type=search placeholder="School, job or ID"></label></div>
+<div class=grid id=rollStats></div><p id=rollInfo></p>
+<div class=scroll id=rollGrid><table aria-label="Rollouts by job"><thead><tr><th>School / job</th><th>Main</th><th>Makeup</th><th>Total</th><th>Expense</th><th>Status</th></tr></thead><tbody id=rollRows></tbody></table></div>
+<div id=rollEditor hidden><button class=alt id=backRoll>↑ Back to jobs</button><h2 id=rollName></h2><select hidden id=visitJob></select>
 <label>Scheduler school<select id=schoolLink></select></label><p id=linkStatus></p>
-<label>Find additional Scheduler events<input id=visitQuery type=search placeholder="School, event type or date"></label><div id=visits></div></section>
+<label>Find additional Scheduler events<input id=visitQuery type=search placeholder="School, event type or date"></label><div id=visits></div></div></section>
 <section id="analysis" hidden>
 <h2>School Analysis</h2>
 <p>One row per GotPhoto job. Filter the job list, then refresh the matching reports. Select a school to review its report in Job Explorer.</p>
@@ -245,7 +272,7 @@ function input(parent,title,value,step='0.01',min=0,max){
  const n=cell(parent,'input');n.type='number';n.min=min;n.step=step;if(max!=null)n.max=max;n.value=value??'';n.setAttribute('aria-label',title);return n
 }
 function tab(id){
- if(id==='rollouts')renderVisits()
+ if(id==='rollouts'){recompute();renderVisits()}
  for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===id;b.classList.toggle('active',on);$(b.dataset.tab).hidden=!on}
  if(id==='overview')openOverview()
  if(id==='historyView')historyPage()
@@ -310,7 +337,7 @@ async function load(ids,destination){
  const lookup=new Map(jobs.map(j=>[String(j.id),j]))
  const failures=[],startTime=Date.now()
  let cursor=0,done=0,last
- stop=false;loading=true
+ $('progressBox').classList.remove('done');stop=false;loading=true
  $('workspace').inert=true
  $('progressBox').hidden=false
  $('stopJobs').hidden=false
@@ -356,7 +383,7 @@ async function load(ids,destination){
  else detail(last)
  }finally{
  loading=false;$('workspace').inert=false;$('stopJobs').hidden=true
- resumeLabel();progress(true)
+ resumeLabel();progress(true);$('progressBox').classList.add('done')
  }
 }
 $('load').onclick=()=>load([$('jobs').value])
@@ -869,7 +896,7 @@ function revisePair(mode){
  if(mode==='link'){rules[a]=b;rules[b]=a}else rules[a]=''
  }
  $('pairNote').textContent='Matching updated for these seasons.'
- renderPairs();saveLocal()
+ recompute();renderPairs();saveLocal()
 }
 $('linkJobs').onclick=()=>revisePair('link')
 $('unlinkJobs').onclick=()=>revisePair('unlink')
@@ -1022,7 +1049,7 @@ $('muApply').onclick=()=>{
  $('muMessage').textContent='This job already has makeup reports. Reassign those first.';return
  }
  if(target==='auto')delete makeupRules[id];else makeupRules[id]=target
- makeupPanel();preparePairs();saveLocal()
+ recompute();makeupPanel();preparePairs();saveLocal()
  $('muMessage').textContent='Updated. Original GP reports unchanged.'
 }
 function openOverview(){
@@ -1173,47 +1200,122 @@ function statusOf(id){
 }
 function statusFilter(j){
  const id=String(j.id),f=$('matchState').value
- if(f==='No count')return !rollup.get(id)?.seen.size
+ if(f==='No count')return !rollup.get(id)?.seen.size&&!rows.some(r=>r.id===id&&r.edit.rolls!=null)
  if(f==='Manual override')return rows.some(r=>r.id===id&&r.edit.rolls!=null)
- return !f||statusOf(id)===f
+ if(f==='Needs review')return rollState(id)!=='Matched'
+ return !f||rollState(id)===f
+}
+let reasons=new Map(),problems=new Map()
+const classYear=j=>Number(j.name.match(/\bclass\s+of\s+(20\d\d)\b/i)?.[1])||0
+const seniorJob=j=>classYear(j)||/\bseniors?\b/i.test(j.name)
+const serviceKey=j=>(seniorJob(j)?'senior|':'portrait|')+normalizeJob(j).replace(/\bclass of 20\d\d\b/g,'').trim()
+const rollTerm=j=>classYear(j)?'Fall '+(classYear(j)-1):termOf(j)
+function flag(id,msg){
+ if(!id)return
+ if(!problems.has(id))problems.set(id,new Set())
+ problems.get(id).add(msg)
 }
 function recompute(){
- const byLabel=new Map(),names=new Map(),ids=new Set(directory.map(s=>s.id))
+ const resolve=schoolNames(),exact=new Map(),aliases=new Map(),confirmed=new Map(),byProgram=new Map()
+ const ids=new Set(directory.map(s=>s.id))
+ function index(map,key,value){
+  if(key)map.set(key,map.has(key)&&map.get(key)!==value?null:value)
+ }
  for(const school of directory){
   for(const name of [school.name,school.originalName].filter(Boolean)){
    const label=normalizeJob({name})
-   names.set(label,names.has(label)&&names.get(label)!==school.id?null:school.id)
+   index(exact,label,school.id)
+   index(aliases,resolve(label),school.id)
   }
  }
- matched=new Map()
  for(const j of jobs){
-  const id=String(j.id),chosen=schoolLinks[id]
-  const school=chosen===undefined?names.get(normalizeJob(j)):ids.has(chosen)?chosen:undefined
-  matched.set(id,school)
-  if(!school||makeupRules[id]||/\b(sports|senior[s]?|make[ -]?ups?|retakes?|headshots?)\b/i.test(j.name))continue
-  const key=termOf(j)+'|'+school
-  byLabel.set(key,byLabel.has(key)?null:id)
+  const value=schoolLinks[jid(j)]
+  if(ids.has(value))index(confirmed,serviceKey(j),value)
+ }
+ matched=new Map();reasons=new Map();problems=new Map()
+ for(const j of jobs){
+  const id=jid(j),chosen=schoolLinks[id],key=serviceKey(j)
+  const label=normalizeJob(j).replace(/\bclass of 20\d\d\b/g,'').replace(/\s+/g,' ').trim()
+  let school,reason
+  if(chosen!==undefined){
+   school=ids.has(chosen)?chosen:undefined
+   reason=school?'Confirmed for this job':chosen?'School unavailable':'Kept unlinked'
+  }else if(confirmed.has(key)){
+   school=confirmed.get(key);reason='Confirmed name from another season'
+  }else{
+   const base=label.replace(/\bseniors?$/,'').trim()
+   const senior=base.replace(/\b(?:high school|high|hs)$/,'').trim()+' seniors'
+   const options=seniorJob(j)?[label,senior,base]:[label]
+   const matches=new Set()
+   for(const name of options.filter(Boolean)){
+    const value=exact.has(name)?exact.get(name):aliases.get(resolve(name))
+    if(value!==undefined)matches.add(value)
+   }
+   school=matches.size>1?null:[...matches][0]
+   reason=school?'Automatic school match':'Choose a Scheduler school'
+  }
+  matched.set(id,school);reasons.set(id,reason)
+  if(!school||makeupRules[id]||/\b(sports|make[ -]?ups?|retakes?|headshots?|prom|graduation|cap and gown)\b/i.test(j.name))continue
+  const term=rollTerm(j)
+  const program=seniorJob(j)?'Seniors '+term.slice(-4):term
+  const keyProgram=program+'|'+school
+  if(byProgram.has(keyProgram)){
+   flag(byProgram.get(keyProgram),'Multiple jobs for the same program. Check event links.')
+   flag(id,'Multiple jobs for the same program. Check event links.')
+  }
+  index(byProgram,keyProgram,id)
  }
  owner=new Map();rollup=new Map()
+ const primary=new Map(),staffed=[]
  for(const v of visits){
+  const sid=v.schoolId||exact.get(normalizeJob({name:v.school||''}))
   const season=/^(Fall|Spring) Picture Day$/.exec(v.type)?.[1]
-  const guess=season&&v.schoolId?byLabel.get(season+' '+v.days[0].date.slice(0,4)+'|'+v.schoolId):null
+  const program=season|| (v.type==='Seniors'?'Seniors':'')
+  const guess=program&&sid?byProgram.get(program+' '+v.days[0].date.slice(0,4)+'|'+sid):null
   const id=Object.hasOwn(assignments,v.id)?assignments[v.id]:guess
   owner.set(v.id,id)
+  staffed.push({v,sid})
+  if(id&&program&&sid)for(const day of v.days)primary.set(id+'|'+day.date,{sid,id,date:day.date,program})
+ }
+ // A return visit needs a single compatible program with a preceding shoot.
+ for(const {v,sid} of staffed){
+  if(!sid||v.type!=='Makeup Day'||Object.hasOwn(assignments,v.id))continue
+  const title=v.title||'',date=v.days[0].date
+  if(/\b(sports|team|headshots?|prom)\b/i.test(title))continue
+  const hint=/\bseniors?\b/i.test(title)?'Seniors':/\bfall\b/i.test(title)?'Fall':/\bspring\b/i.test(title)?'Spring':''
+  const candidates=new Set()
+  for(const p of primary.values()){
+   const days=(Date.parse(date)-Date.parse(p.date))/86400000
+   if(p.sid===sid&&days>=0&&days<=120&&(!hint||hint===p.program))candidates.add(p.id)
+  }
+  if(candidates.size===1){
+   const candidate=[...candidates][0]
+   if(!hint&&[...primary.values()].some(p=>p.id===candidate&&p.program==='Seniors')&&
+      [...byProgram.keys()].some(k=>k.endsWith('|'+sid)&&/^(Fall|Spring) /.test(k)&&k.includes(date.slice(0,4)))){
+    flag(candidate,'Confirm whether Makeup Day on '+date+' was for seniors')
+   }else owner.set(v.id,candidate)
+  }
+  else for(const id of candidates)flag(id,'Review Makeup Day on '+date)
+ }
+ for(const {v,sid} of staffed){
+  const id=owner.get(v.id)
   if(!id)continue
-  if(!rollup.has(id))rollup.set(id,{seen:new Set(),notes:[],review:false})
+  if(sid&&matched.get(id)&&sid!==matched.get(id))flag(id,'Check manually linked school')
+  if(!rollup.has(id))rollup.set(id,{seen:new Set(),notes:[],review:false,main:0,makeup:0})
   const item=rollup.get(id)
   for(const day of v.days){
    const crew=[]
    for(const name of day.crew){
-    const key=JSON.stringify([v.schoolId||id,day.date,v.type,name])
-    if(item.seen.has(key)){item.review=true;continue}
+    const key=JSON.stringify([sid||id,day.date,v.type,name])
+    if(item.seen.has(key)){item.review=true;flag(id,'Duplicate assignment on '+day.date);continue}
     item.seen.add(key);crew.push(name)
    }
-   if(!crew.length)item.review=true
+   if(!day.crew.length){item.review=true;flag(id,'Missing staffing on '+day.date)}
+   item[v.type==='Makeup Day'?'makeup':'main']+=crew.length
    item.notes.push(day.date+' · '+v.type+' · '+(crew.join(', ')||'Check assignment')+' · '+crew.length)
   }
  }
+ for(const [id,a] of rollup)if(a.makeup&&!a.main)flag(id,'Only Makeup Day staffing found')
 }
 function effective(x){return x.edit.rolls??(rollup.get(x.id)?.seen.size||null)}
 function describeRolls(x){
@@ -1225,42 +1327,103 @@ function breakdown(parent,x){
  for(const note of rollup.get(x.id)?.notes||[])cell(box,'div',note)
  cell(box,'div','Use Rollouts to link events. Clear the override to use Scheduler.')
 }
+function rollState(id){
+ if(problems.has(id))return 'Review'
+ if(statusOf(id)!=='Matched')return statusOf(id)
+ return rollup.get(id)?.seen.size?'Matched':'No count'
+}
 function renderVisits(){
- const target=$('visitJob'),old=target.value
- target.replaceChildren(...jobs.filter(j=>statusFilter(j)&&jobText(j).includes($('jobQuery').value.toLowerCase())).map(j=>new Option(j.name+' · '+j.id,j.id)))
- if([...target.options].some(o=>o.value===old))target.value=old
+ const term=$('rollSeason'),oldTerm=term.value
+ const terms=[...new Set([...seasonNames,...jobs.map(rollTerm)])].filter(t=>t!=='Unclassified').sort((a,b)=>Number(b.slice(-4))-Number(a.slice(-4))||a.localeCompare(b))
+ term.replaceChildren(new Option('All seasons',''),...terms.map(t=>new Option(t,t)))
+ term.value=term.dataset.ready?oldTerm:($('term').value||terms[0]||'')
+ term.dataset.ready='yes'
+ const source=new Map(rows.map(r=>[r.id,r]))
+ const list=jobs.filter(j=>!term.value||belongs(j,term.value)||rollTerm(j)===term.value)
+ const shown=list.filter(j=>statusFilter(j)&&jobText(j).includes($('jobQuery').value.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name))
+ const body=$('rollRows'),target=$('visitJob'),old=target.value
+ body.replaceChildren()
+ let total=0,review=0,known=0,manual=0
+ for(const j of shown){
+  const id=jid(j),a=rollup.get(id),x=source.get(id)||{id,edit:{}},n=effective(x),state=rollState(id)
+  if(n!=null){total+=n;known++}
+  if(state!=='Matched')review++
+  if(x.edit.rolls!=null)manual++
+  const tr=cell(body,'tr'),name=cell(tr,'td'),b=cell(name,'button',j.name)
+  b.onclick=()=>{
+   target.value=id;$('visitQuery').value='';visitDetails()
+   $('rollEditor').scrollIntoView({block:'start'})
+  }
+  cell(name,'small',directory.find(s=>s.id===matched.get(id))?.name||'No school link')
+  for(const v of [a?.main||'—',a?.makeup||'—',n??'—',n==null?'—':cash(n*cfg.rollcost)])cell(tr,'td',v)
+  const status=cell(tr,'td')
+  cell(status,'span',state).className=state==='Matched'?'ready':'check'
+  if(x.edit.rolls!=null)cell(status,'small','Override')
+ }
+ if(!shown.length)cell(cell(body,'tr'),'td','No jobs match these filters.').colSpan=6
+ cards('rollStats',[['Jobs shown',shown.length+' / '+list.length],['Needs review',review],['Rollouts',total],['Estimated expense',total*cfg.rollcost,cash]])
+ $('rollInfo').textContent=known+' jobs with counts · '+manual+' overrides · '+cash(cfg.rollcost)+' per rollout. Totals include available counts only. Select a job to check dates and photographers.'
+ target.replaceChildren(new Option('Select a job',''),...shown.map(j=>new Option(j.name+' · '+j.id,j.id)))
+ target.value=shown.some(j=>jid(j)===old)?old:''
  visitDetails()
 }
+function drawOverride(id,box){
+ const x=rows.find(r=>r.id===id)
+ const details=cell(box,'div')
+ breakdown(details,x||{id,edit:{}})
+ details.querySelector('details').open=true
+ if(problems.has(id))cell(details,'p',[...problems.get(id)].join(' · '))
+ if(!x){cell(details,'p','Load this report to enter an override.');return}
+ const form=cell(details,'form');form.className='row'
+ const label=cell(form,'label','Manual rollout count'),field=cell(label,'input')
+ field.type='number';field.min=1;field.step=1;field.required=true;field.value=x.edit.rolls??''
+ cell(form,'button','Apply override').type='submit'
+ const clear=cell(form,'button','Use Scheduler');clear.className='alt';clear.type='button'
+ function updateRoll(value){
+  if(value==null)delete x.edit.rolls;else x.edit.rolls=value
+  if(current===x){current=null;$('results').hidden=true}
+  renderVisits();saveLocal()
+ }
+ form.onsubmit=e=>{e.preventDefault();updateRoll(field.valueAsNumber)}
+ clear.onclick=()=>updateRoll(null)
+}
+$('rollSeason').onchange=renderVisits
+$('backRoll').onclick=()=>$('rollouts').scrollIntoView({block:'start'})
 function visitDetails(){
  const id=$('visitJob').value,box=$('visits'),q=$('visitQuery').value.trim().toLowerCase()
  box.replaceChildren()
  const picker=$('schoolLink')
  picker.replaceChildren(new Option('Automatic match','auto'),new Option('Keep unlinked',''),...directory.map(s=>new Option(s.name,s.id)))
+ $('rollEditor').hidden=!id
  picker.disabled=!id
  $('linkStatus').textContent=''
  if(!id)return
+ $('rollName').textContent=jobs.find(j=>jid(j)===id)?.name+' · '+id
  picker.value=schoolLinks[id]??'auto'
  const school=matched.get(id)
- $('linkStatus').textContent=statusOf(id)+' · '+(directory.find(s=>s.id===school)?.name||'Select a school to confirm')+' · Individually linked events remain assigned until unlinked.'
- breakdown(box,rows.find(x=>x.id===id)||{id,edit:{}})
- const matches=visits.filter(v=>owner.get(v.id)===id||(!q&&school&&v.schoolId===school)||q&&[v.school,v.title,v.type,v.days[0].date].join(' ').toLowerCase().includes(q))
+ $('linkStatus').textContent=reasons.get(id)+' · '+(directory.find(s=>s.id===school)?.name||'Select a school to confirm')+' · Individually linked events remain assigned until unlinked.'
+ drawOverride(id,box)
+ const schoolName=directory.find(s=>s.id===school)?.name
+ const matches=visits.filter(v=>owner.get(v.id)===id||(!q&&school&&(v.schoolId===school||(!v.schoolId&&v.school&&v.school===schoolName)))||q&&[v.school,v.title,v.type,v.days[0].date].join(' ').toLowerCase().includes(q))
+ matches.sort((a,b)=>Number(owner.get(b.id)===id)-Number(owner.get(a.id)===id)||a.days[0].date.localeCompare(b.days[0].date))
  for(const v of matches){
   const a=cell(box,'article'),linked=owner.get(v.id)
-  cell(a,'b',(v.school||v.title)+' · '+v.type)
+  cell(a,'b',(linked===id?'Included · ':'')+(v.school||v.title)+' · '+v.type)
   for(const d of v.days)cell(a,'div',d.date+' · '+(d.crew.join(', ')||'No staff assigned'))
   if(linked&&linked!==id){cell(a,'div','Linked to '+(jobs.find(j=>j.id===linked)?.name||linked)+'. Unlink there first.');continue}
   cell(a,'button',linked===id?'Unlink event':'Link event').onclick=()=>{
-   assignments[v.id]=linked===id?'':id;recompute();visitDetails();saveLocal()
+   assignments[v.id]=linked===id?'':id;recompute();renderVisits();saveLocal()
   }
  }
 }
 $('schoolLink').onchange=()=>{
  const id=$('visitJob').value,value=$('schoolLink').value
  if(value==='auto')delete schoolLinks[id];else schoolLinks[id]=value
- recompute();visitDetails();saveLocal()
+ recompute();renderVisits();saveLocal()
 }
 $('matchState').onchange=$('jobQuery').oninput=renderVisits
-$('visitJob').onchange=$('visitQuery').oninput=visitDetails
+$('visitJob').onchange=visitDetails
+$('visitQuery').oninput=visitDetails
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='gpbi-staffing')return
  visits=e.data.visits;directory=e.data.directory;recompute()

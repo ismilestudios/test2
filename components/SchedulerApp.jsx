@@ -12003,7 +12003,7 @@ function BusinessIntelligence({events, schools}) {
       e.type !== 'Rain Date' && !/\b(cancelled|canceled|hold|postponed)\b/i.test([e.title,e.status].join(' ')))
       .map(e => {
         const schoolId = redirects.get(String(e.schoolId)) || String(e.schoolId || '');
-        return {id:String(e.id), schoolId, school:names.get(schoolId)||'', title:e.title, type:e.type,
+        return {id:String(e.id), schoolId, school:names.get(schoolId)||(!schoolId ? e.canonicalSchool : "")||"", title:e.title, type:e.type,
         days:getEventDateKeys(e).filter(date=>date<=today).map(date=>({date,crew:getScheduleLivePhotographersForDate(e,date)}))
       };}).filter(v=>v.days.length);
     frame.current?.contentWindow?.postMessage({type:'gpbi-staffing',visits,directory},location.origin);
